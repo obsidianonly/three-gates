@@ -2,12 +2,11 @@
 # coach.py: ส่วนของ Claude ตอนเช้า ระบบสามประตู สองเกราะ หนึ่งเชือก
 # อ่านผลคัดกรองจาก GitHub (tf.json) กับข้อมูลของผู้ใช้ในแดชบอร์ด (ไฟล์จาก db_list แบบ as_file)
 # แล้วเลื่อนเชือกของหุ้นที่ถือ คิดจำนวนหุ้นของสัญญาณวันนี้ เตรียมคำสั่งคืนนี้ และพิมพ์ข้อเท็จจริงให้ Claude เขียนบทเรียน
-# วิธีรัน: python3 coach.py tf.json userdocs.jsonl [hist.json]
-#   เขียน tf_out.json, coach.json และ (ถ้าให้ hist.json) hist_out.json ในโฟลเดอร์ปัจจุบัน
+# วิธีรัน: python3 coach.py tf.json userdocs.jsonl
+#   เขียน tf_out.json และ coach.json ในโฟลเดอร์ปัจจุบัน (กราฟหุ้นรายตัวใช้ data/hist.json จาก GitHub โดยตรง)
 import datetime as dt, json, math, sys
 
 TF, DOCS = sys.argv[1], sys.argv[2]
-HIST = sys.argv[3] if len(sys.argv) > 3 else ''
 tf = json.load(open(TF, encoding='utf-8'))
 docs, vers = {}, {}
 for line in open(DOCS, encoding='utf-8'):
@@ -239,19 +238,6 @@ out['meta'] = [m for m in tf.get('meta', []) if m.get('type') != 'code'] + \
               [{'label': 'coach.py (Claude ตอนเช้า)', 'value': code, 'type': 'code', 'lang': 'python'}] + \
               [m for m in tf.get('meta', []) if m.get('type') == 'code']
 json.dump(out, open('tf_out.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'), allow_nan=False)
-
-if HIST:
-    H = json.load(open(HIST, encoding='utf-8'))
-    keep = {'SPY', 'QQQ', 'IWM', 'SH', 'PSQ', 'VTI', 'VEA', 'IEF', 'VNQ', 'DBC', 'VEU', 'BIL', 'AGG', 'SGOV'}
-    keep |= {r['sym'] for r in tf['stocks'] if r['g2'] or r['brk'] or (S['short_on'] and r['s_ok'])}
-    keep |= {e['sym'] for e in tf['etfs'] if e['trend'] or e['above200']}
-    keep |= held
-    hout = {'version': 1, 'last': H.get('last'), 'dates': H['dates'], 'fields': H['fields'],
-            'data': {k: v for k, v in H['data'].items() if k in keep},
-            'meta': [{'label': 'ที่มา', 'value': 'data/hist.json จากรอบคัดกรองบน GitHub (github.com/obsidianonly/three-gates)'},
-                     {'label': 'คัดเฉพาะ', 'value': 'หุ้นที่ผ่านประตูหุ้นหรือทะลุจุดสูงสุด 50 วัน หุ้นที่ถือ และ ETF ที่อยู่เหนือเส้น 200 วัน'},
-                     {'label': 'coach.py', 'value': code, 'type': 'code', 'lang': 'python'}]}
-    json.dump(hout, open('hist_out.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'), allow_nan=False)
 
 facts = {'versions': {'coach': vers.get('coach'), 'lesson': vers.get('lesson')}, 'date': last, 'stale_days': stale_days,
          'market': market, 'account': account, 'orders': orders,

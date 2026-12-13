@@ -495,8 +495,14 @@ def main():
     OUT.parent.mkdir(parents=True, exist_ok=True)
     hout = OUT.parent / 'hist.json'
     htmp = hout.with_suffix('.tmp')
+    hmeta = [{'label': 'ราคา', 'value': 'Yahoo Finance ผ่าน yfinance ราคารายวันปรับเงินปันผลและแตกพาร์แล้ว'},
+             {'label': 'ช่วงเวลา', 'value': f'{HIST_N} วันทำการล่าสุด ถึงราคาปิด {last}'},
+             {'label': 'คำนวณเมื่อ', 'value': computed},
+             meta[-1]]
+    # ชื่อ series (ไม่ใช่ data) เพื่อให้แดชบอร์ดอ่านทั้งไฟล์ตามที่เป็น ไม่ตีความเป็นตาราง
     htmp.write_text(json.dumps({'version': VERSION, 'last': last, 'dates': hdates, 'fields': ['close', 'sma50', 'sma200'],
-                                'data': hist}, separators=(',', ':'), allow_nan=False), encoding='utf-8')
+                                'series': hist, 'meta': hmeta}, ensure_ascii=False, separators=(',', ':'), allow_nan=False),
+                    encoding='utf-8')
     htmp.replace(hout)
     tmp = OUT.with_suffix('.tmp')
     tmp.write_text(json.dumps(res, ensure_ascii=False, separators=(',', ':'), allow_nan=False), encoding='utf-8')

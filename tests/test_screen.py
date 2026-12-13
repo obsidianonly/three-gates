@@ -58,6 +58,7 @@ def test_hist_written(tmp_path):
     run(tmp_path, mock)
     h = json.loads((tmp_path / 'hist.json').read_text(encoding='utf-8'))
     assert len(h['dates']) == 126 and h['last'] == mock['SPY'][-1][0]
-    c, m50, m200 = h['data']['AAPL']
+    assert 'data' not in h and any(m.get('type') == 'code' for m in h['meta'])
+    c, m50, m200 = h['series']['AAPL']
     assert len(c) == len(m50) == len(m200) == 126
     assert abs(c[-1] - round(mock['AAPL'][-1][4], 2)) < 0.011
