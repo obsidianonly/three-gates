@@ -28,6 +28,7 @@ VERSION = 1
 LOOKBACK_DAYS = 700      # ปฏิทิน ~ 480 วันทำการ: เส้น 200 วันครบทุกจุดของกราฟ 260 วัน และสถานะประตูย้อนหลังครบ
 TRACK_N = 20             # เก็บราคาปิด ATR สูงสุด ต่ำสุด ย้อนหลังกี่วันทำการ ให้ Claude ใช้เลื่อนเชือก
 EARN_WINDOW = 10         # สแกนปฏิทินประกาศงบล่วงหน้ากี่วันทำการ
+HIST_N = 126             # ประวัติราคาปิดและเส้นค่าเฉลี่ยกี่วันทำการ (ราว 6 เดือน) สำหรับกราฟหุ้นรายตัว
 ET = ZoneInfo('America/New_York')
 SP500_URL = 'https://raw.githubusercontent.com/datasets/s-and-p-500-companies/main/data/constituents.csv'
 
@@ -458,6 +459,21 @@ def main():
             arr.append(None if i is None or a is None else [r2(z.c[i], 3), r2(a, 3), r2(z.h[i], 3), r2(z.l[i], 3)])
         track[s] = arr
 
+    # ประวัติ 6 เดือนสำหรับกราฟหุ้นรายตัว: [ราคาปิด, เส้น 50 วัน, เส้น 200 วัน] เรียงตามวันของ SPY
+    hdates = spy.d[-HIST_N:]
+    hist = {}
+    for s, z in D.items():
+        if z.n < 200:
+            continue
+        pos = {z.d[i]: i for i in range(max(0, z.n - HIST_N - 10), z.n)}
+        c, m50, m200 = [], [], []
+        for d in hdates:
+            i = pos.get(d)
+            c.append(r2(z.c[i]) if i is not None else None)
+            m50.append(r2(z.sma(50, i)) if i is not None else None)
+            m200.append(r2(z.sma(200, i)) if i is not None else None)
+        hist[s] = [c, m50, m200]
+
     computed = run_at.isoformat(timespec='seconds')
     meta = [{'label': 'ราคา', 'value': 'Yahoo Finance ผ่าน yfinance ราคารายวันปรับเงินปันผลและแตกพาร์แล้ว'},
             {'label': 'รายชื่อหุ้น', 'value': 'S&P 500 จาก github.com/datasets/s-and-p-500-companies + Nasdaq-100 ณ 30 พ.ย. 2026'},
@@ -477,11 +493,16 @@ def main():
                        'missing': sorted(set(uni) - set(D)), 'earnings': bool(earn_src), 'earnings_src': earn_src,
                        'earnings_window': EARN_WINDOW}}
     OUT.parent.mkdir(parents=True, exist_ok=True)
+    hout = OUT.parent / 'hist.json'
+    htmp = hout.with_suffix('.tmp')
+    htmp.write_text(json.dumps({'version': VERSION, 'last': last, 'dates': hdates, 'fields': ['close', 'sma50', 'sma200'],
+                                'data': hist}, separators=(',', ':'), allow_nan=False), encoding='utf-8')
+    htmp.replace(hout)
     tmp = OUT.with_suffix('.tmp')
     tmp.write_text(json.dumps(res, ensure_ascii=False, separators=(',', ':'), allow_nan=False), encoding='utf-8')
     tmp.replace(OUT)
     log(json.dumps({k: v for k, v in res['summary'].items() if k != 'missing'}, ensure_ascii=False))
-    log(f'ขาดข้อมูล {len(res["summary"]["missing"])} ตัว  ขนาดไฟล์ {OUT.stat().st_size // 1024} KB')
+    log(f'ขาดข้อมูล {len(res["summary"]["missing"])} ตัว  ขนาดไฟล์ {OUT.stat().st_size // 1024} KB  ประวัติ {hout.stat().st_size // 1024} KB')
 
 
 if __name__ == '__main__':

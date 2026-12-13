@@ -51,3 +51,13 @@ def test_screen_structure_and_rules(tmp_path):
     assert len(d['track']['dates']) == 20 and d['track']['dates'][-1] == s['last']
     assert len(d['track']['data']['AAPL']) == 20
     assert s['k'] == (4 if s['gate'] else 2)
+
+
+def test_hist_written(tmp_path):
+    mock = {'SPY': bars(1, drift=0.0008), 'AAPL': bars(2, drift=0.004), 'VEU': bars(4), 'BIL': bars(5, drift=0.0001)}
+    run(tmp_path, mock)
+    h = json.loads((tmp_path / 'hist.json').read_text(encoding='utf-8'))
+    assert len(h['dates']) == 126 and h['last'] == mock['SPY'][-1][0]
+    c, m50, m200 = h['data']['AAPL']
+    assert len(c) == len(m50) == len(m200) == 126
+    assert abs(c[-1] - round(mock['AAPL'][-1][4], 2)) < 0.011
