@@ -57,13 +57,13 @@ def test_hist_written(tmp_path):
     mock = {'SPY': bars(1, drift=0.0008), 'AAPL': bars(2, drift=0.004), 'VEU': bars(4), 'BIL': bars(5, drift=0.0001)}
     run(tmp_path, mock)
     h = json.loads((tmp_path / 'hist.json').read_text(encoding='utf-8'))
-    assert len(h['dates']) == 126 and h['last'] == mock['SPY'][-1][0]
+    assert len(h['dates']) == 252 and h['last'] == mock['SPY'][-1][0]
     assert 'data' not in h and any(m.get('type') == 'code' for m in h['meta'])
     c, m50, m200 = h['series']['AAPL']
-    assert len(c) == len(m50) == len(m200) == 126
+    assert len(c) == len(m50) == len(m200) == 252
     assert abs(c[-1] - round(mock['AAPL'][-1][4], 2)) < 0.011
     hh, ll = h['hl']['AAPL']
-    assert h['hl_from'] == 126 - 70 and len(hh) == len(ll) == 70 and hh[-1] >= ll[-1]
+    assert h['hl_from'] == 252 - 70 and len(hh) == len(ll) == 70 and hh[-1] >= ll[-1]
     d = json.loads((tmp_path / 'tf.json').read_text(encoding='utf-8'))
     a = [r for r in d['stocks'] if r['sym'] == 'AAPL'][0]
     i = h['dates'].index(a['hi50_date']) - h['hl_from']
