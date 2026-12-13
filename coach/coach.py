@@ -2,10 +2,12 @@
 # coach.py: ส่วนของ Claude ตอนเช้า ระบบสามประตู สองเกราะ หนึ่งเชือก
 # อ่านผลคัดกรองจาก GitHub (tf.json) กับข้อมูลของผู้ใช้ในแดชบอร์ด (ไฟล์จาก db_list แบบ as_file)
 # แล้วเลื่อนเชือกของหุ้นที่ถือ คิดจำนวนหุ้นของสัญญาณวันนี้ เตรียมคำสั่งคืนนี้ และพิมพ์ข้อเท็จจริงให้ Claude เขียนบทเรียน
-# วิธีรัน: python3 coach.py tf.json userdocs.jsonl   (เขียน tf_out.json และ coach.json ในโฟลเดอร์ปัจจุบัน)
+# วิธีรัน: python3 coach.py tf.json userdocs.jsonl [hist.json]
+#   เขียน tf_out.json, coach.json และ (ถ้าให้ hist.json) hist_out.json ในโฟลเดอร์ปัจจุบัน
 import datetime as dt, json, math, sys
 
 TF, DOCS = sys.argv[1], sys.argv[2]
+HIST = sys.argv[3] if len(sys.argv) > 3 else ''
 tf = json.load(open(TF, encoding='utf-8'))
 docs, vers = {}, {}
 for line in open(DOCS, encoding='utf-8'):
@@ -79,6 +81,7 @@ for p in [x for x in as_list(settings.get('positions')) if isinstance(x, dict)]:
     st = pstate.get(pid)
     same = bool(st) and st.get('entryDate') == ent and st.get('fill') == fill and st.get('shares') == sh \
         and st.get('side') == side and st.get('cur_in') == cur_in and st.get('init_in') == init_in and st.get('stop') is not None
+    path = {d: v for d, v in (st.get('path') or [])} if (st and st.get('stop') is not None) else {}
     if same:
         stop, ext, init, hit, hit_stop = st['stop'], st.get('ext'), st.get('init_stop'), st.get('hit', ''), st.get('hit_stop')
         watch_from = 0
@@ -90,7 +93,7 @@ for p in [x for x in as_list(settings.get('positions')) if isinstance(x, dict)]:
             i0, stop_prev = 0, st['stop']
             warn.append('ข้อมูลรายวันขาดหายเกิน 20 วันทำการ ตรวจจุดตัดขาดทุนในแอปโบรกเกอร์อีกครั้ง')
     else:
-        ext, hit, hit_stop, stop_prev = None, '', None, None
+        ext, hit, hit_stop, stop_prev, path = None, '', None, None, {}
         if ent >= dates[0]:                       # ซื้อภายใน 20 วันทำการ คำนวณจากวันที่ได้หุ้นได้ครบ
             i0 = next((i for i, d in enumerate(dates) if d >= ent), len(dates))
             watch_from = i0 + 1                   # วันที่ได้หุ้นไม่นับ เพราะไม่รู้ว่าราคาต่ำสุดเกิดก่อนหรือหลังได้หุ้น
@@ -117,6 +120,7 @@ for p in [x for x in as_list(settings.get('positions')) if isinstance(x, dict)]:
         k = (4 if gate_at.get(dates[i]) else 2) if lg else 3
         ext = c if ext is None else (max(ext, c) if lg else min(ext, c))
         stop = max(stop, ext - k * a) if lg else min(stop, ext + k * a)
+        path[dates[i]] = r2(stop)
     lastx = next((x for x in reversed(arr) if x), None)
     c, a = lastx[0], lastx[1]
     sg = 1 if lg else -1
@@ -143,7 +147,8 @@ for p in [x for x in as_list(settings.get('positions')) if isinstance(x, dict)]:
                       r_mult=r2(sg * (c - fill) / risk0, 2) if risk0 else None, pnl=r2(sg * (c - fill) * sh),
                       value=r2(c * sh), safe=safe, risk_open=r2(0 if safe else abs(fill - stop) * sh),
                       add_ok=add_ok, earn=row.get('earn', ''), earn_days=row.get('earn_days'), hit=hit, hit_stop=r2(hit_stop), breach=breach,
-                      new=not same, warn=' / '.join(warn), last_date=dates[-1], cur_in=cur_in, init_in=init_in))
+                      new=not same, warn=' / '.join(warn), last_date=dates[-1], cur_in=cur_in, init_in=init_in,
+                      path=[[d, path[d]] for d in sorted(path)][-130:]))
 
 # ---------- จำนวนหุ้นของสัญญาณวันนี้ ----------
 eq, rp, peak = num(settings.get('equity')) or 0, num(settings.get('risk')) or 0.5, num(settings.get('peak')) or 0
@@ -234,6 +239,19 @@ out['meta'] = [m for m in tf.get('meta', []) if m.get('type') != 'code'] + \
               [{'label': 'coach.py (Claude ตอนเช้า)', 'value': code, 'type': 'code', 'lang': 'python'}] + \
               [m for m in tf.get('meta', []) if m.get('type') == 'code']
 json.dump(out, open('tf_out.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'), allow_nan=False)
+
+if HIST:
+    H = json.load(open(HIST, encoding='utf-8'))
+    keep = {'SPY', 'QQQ', 'IWM', 'SH', 'PSQ', 'VTI', 'VEA', 'IEF', 'VNQ', 'DBC', 'VEU', 'BIL', 'AGG', 'SGOV'}
+    keep |= {r['sym'] for r in tf['stocks'] if r['g2'] or r['brk'] or (S['short_on'] and r['s_ok'])}
+    keep |= {e['sym'] for e in tf['etfs'] if e['trend'] or e['above200']}
+    keep |= held
+    hout = {'version': 1, 'last': H.get('last'), 'dates': H['dates'], 'fields': H['fields'],
+            'data': {k: v for k, v in H['data'].items() if k in keep},
+            'meta': [{'label': 'ที่มา', 'value': 'data/hist.json จากรอบคัดกรองบน GitHub (github.com/obsidianonly/three-gates)'},
+                     {'label': 'คัดเฉพาะ', 'value': 'หุ้นที่ผ่านประตูหุ้นหรือทะลุจุดสูงสุด 50 วัน หุ้นที่ถือ และ ETF ที่อยู่เหนือเส้น 200 วัน'},
+                     {'label': 'coach.py', 'value': code, 'type': 'code', 'lang': 'python'}]}
+    json.dump(hout, open('hist_out.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'), allow_nan=False)
 
 facts = {'versions': {'coach': vers.get('coach'), 'lesson': vers.get('lesson')}, 'date': last, 'stale_days': stale_days,
          'market': market, 'account': account, 'orders': orders,
