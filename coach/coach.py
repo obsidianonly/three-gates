@@ -176,12 +176,14 @@ for r in sorted((r for r in tf['stocks'] if r['sig']), key=lambda r: -r['rs']):
     elif r['sym'] in held:
         q['why_not'] = 'ถืออยู่แล้ว'
     else:
-        n = math.floor(eq * risk_eff / 100 / r['stop_dist']) if r['stop_dist'] else 0
-        cap = math.floor(eq * 0.2 / r['limit']) if r['limit'] else 0
-        q['capped'] = n > cap; n = min(n, cap)
-        q.update(shares=n, cost=r2(n * r['limit']), risk_usd=r2(n * r['stop_dist']))
-        if n < 1:
-            q['why_not'] = 'เงินพอร์ตไม่พอซื้อ 1 หุ้นตามความเสี่ยงที่กำหนด'
+        # ซื้อเป็นจำนวนเงิน (ซื้อเศษหุ้นได้): เงินที่ยอมเสียหารระยะตัดขาดทุนเป็นสัดส่วนของราคาลิมิต ไม่เกิน 20% ของพอร์ต
+        amt = eq * risk_eff / 100 * r['limit'] / r['stop_dist'] if r['stop_dist'] and r['limit'] else 0
+        cap = eq * 0.2
+        q['capped'] = amt > cap; amt = min(amt, cap)
+        sh = amt / r['limit'] if r['limit'] else 0
+        q.update(cost=round(amt), shares=round(sh, 4), risk_usd=r2(sh * r['stop_dist']))
+        if amt < 1:
+            q['why_not'] = 'เงินพอร์ตน้อยเกินไปสำหรับความเสี่ยงที่กำหนด'
         elif open_n >= 12:
             q['why_not'] = 'ถือครบ 12 ตัวแล้ว'
         elif secn.get(r['sector'], 0) >= 3:
@@ -209,15 +211,16 @@ for e in evals:
         orders.append(f"แก้คำสั่งหยุดขาดทุน {e['sym']} จาก {money(e['stop_prev'])} เป็น {money(e['stop'])}")
 for q in picks:
     if q['take']:
-        orders.append(f"ซื้อ {q['sym']} {q['shares']:,} หุ้น คำสั่งลิมิต {money(q['limit'])} อายุวันเดียว "
+        orders.append(f"ซื้อ {q['sym']} เป็นเงิน ${q['cost']:,} (ราว {q['shares']:,.2f} หุ้น) คำสั่งลิมิต {money(q['limit'])} อายุวันเดียว "
                       f"แล้วตั้งหยุดขาดทุน {money(q['stop'])}" + ('' if q['earn_known'] else ' (ตรวจวันประกาศงบก่อนส่ง)'))
 inv = None
 if S['short_on'] and not ({'SH', 'PSQ'} & held) and eq and not pause and 'SH' in etfs:
     x = etfs['SH']; d = 2 * x['atr']; lim = r2(x['close'] + 0.5 * x['atr'])
-    n = min(math.floor(eq * 0.005 / d), math.floor(eq * 0.3 / lim)) if d else 0
-    if n >= 1 and heat_used + n * d <= 0.06 * eq:
-        inv = {'sym': 'SH', 'shares': n, 'limit': lim, 'stop': r2(lim - d)}
-        orders.append(f"ซื้อ SH {n:,} หน่วย คำสั่งลิมิต {money(lim)} อายุวันเดียว แล้วตั้งหยุดขาดทุน {money(r2(lim - d))}")
+    amt = min(eq * 0.005 * lim / d, eq * 0.3) if d else 0
+    n = amt / lim if lim else 0
+    if amt >= 1 and heat_used + n * d <= 0.06 * eq:
+        inv = {'sym': 'SH', 'cost': round(amt), 'shares': round(n, 4), 'limit': lim, 'stop': r2(lim - d)}
+        orders.append(f"ซื้อ SH เป็นเงิน ${round(amt):,} (ราว {n:,.2f} หน่วย) คำสั่งลิมิต {money(lim)} อายุวันเดียว แล้วตั้งหยุดขาดทุน {money(r2(lim - d))}")
 
 blocked = [{'sym': r['sym'], 'why': r['block']} for r in tf['stocks'] if r['g2'] and r['brk'] and r['block']]
 market = {'gate': S['gate'], 'gate_from': S.get('gate_from'), 'k': S['k'], 'short_on': S['short_on'],
