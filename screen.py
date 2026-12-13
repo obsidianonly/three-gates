@@ -29,6 +29,7 @@ LOOKBACK_DAYS = 700      # ปฏิทิน ~ 480 วันทำการ: �
 TRACK_N = 20             # เก็บราคาปิด ATR สูงสุด ต่ำสุด ย้อนหลังกี่วันทำการ ให้ Claude ใช้เลื่อนเชือก
 EARN_WINDOW = 10         # สแกนปฏิทินประกาศงบล่วงหน้ากี่วันทำการ
 HIST_N = 126             # ประวัติราคาปิดและเส้นค่าเฉลี่ยกี่วันทำการ (ราว 6 เดือน) สำหรับกราฟหุ้นรายตัว
+HL_N = 70                # ราคาสูงสุดและต่ำสุดรายวันย้อนหลังกี่วันทำการ (ครอบช่วง 50 วันที่ใช้หาจุดทะลุ)
 ET = ZoneInfo('America/New_York')
 SP500_URL = 'https://raw.githubusercontent.com/datasets/s-and-p-500-companies/main/data/constituents.csv'
 
@@ -273,6 +274,8 @@ class S:  # ข้อมูลรายวันของหลักทรั�
         w = min(252, s.n)
         o['hi52'] = max(s.h[-w:]); o['lo52'] = min(s.l[-w:])
         o['hi50'] = max(s.h[-51:-1]) if s.n > 51 else None   # จุดสูงสุดของ 50 วันก่อนหน้า (ไม่รวมวันนี้)
+        # วันที่เกิดจุดสูงสุดนั้น (ถ้าเท่ากันหลายวัน ใช้วันล่าสุด) ให้กราฟชี้ได้ว่ายอดมาจากวันไหน
+        o['hi50_date'] = s.d[L - 50 + max(range(50), key=lambda j: (s.h[L - 50 + j], j))] if s.n > 51 else None
         o['lo50'] = min(s.l[-51:-1]) if s.n > 51 else None
         av = s.v[-51:-1]
         o['volx'] = s.v[L] / (sum(av) / len(av)) if s.n > 51 and sum(av) > 0 else None
@@ -376,7 +379,7 @@ def main():
                      'sma50': r2(x['sma50']), 'sma200': r2(x['sma200']), 'slope200': r2(x['sma200'] / x['sma200p'] - 1, 4),
                      'hi52': r2(x['hi52']), 'from_hi': r2(c / x['hi52'] - 1, 4), 'ret6': r2(x['ret6'], 4),
                      'atr': r2(a, 3), 'atr_pct': r2(a / c, 4), 'adv_m': r2(x['adv'] / 1e6, 1), 'hi50': r2(x['hi50']),
-                     'lo50': r2(x['lo50']), 'to_hi50': r2(c / x['hi50'] - 1, 4) if x['hi50'] else None, 'volx': r2(x['volx']),
+                     'lo50': r2(x['lo50']), 'hi50_date': x['hi50_date'], 'to_hi50': r2(c / x['hi50'] - 1, 4) if x['hi50'] else None, 'volx': r2(x['volx']),
                      'c_liq': cond['liq'], 'c_align': cond['align'], 'c_rising': cond['rising'], 'c_near_hi': cond['near_hi'],
                      'c_rs': cond['rs'], 'g2': g2, 'brk': brk, 's_ok': s_ok, 's_brk': s_brk,
                      'limit': r2(c + 0.5 * a), 'stop_dist': r2(2 * a), 'stop_at_limit': r2(c + 0.5 * a - 2 * a),
@@ -461,7 +464,7 @@ def main():
 
     # ประวัติ 6 เดือนสำหรับกราฟหุ้นรายตัว: [ราคาปิด, เส้น 50 วัน, เส้น 200 วัน] เรียงตามวันของ SPY
     hdates = spy.d[-HIST_N:]
-    hist = {}
+    hist, hl = {}, {}
     for s, z in D.items():
         if z.n < 200:
             continue
@@ -473,6 +476,12 @@ def main():
             m50.append(r2(z.sma(50, i)) if i is not None else None)
             m200.append(r2(z.sma(200, i)) if i is not None else None)
         hist[s] = [c, m50, m200]
+        hh, ll = [], []
+        for d in hdates[-HL_N:]:
+            i = pos.get(d)
+            hh.append(r2(z.h[i]) if i is not None else None)
+            ll.append(r2(z.l[i]) if i is not None else None)
+        hl[s] = [hh, ll]
 
     computed = run_at.isoformat(timespec='seconds')
     meta = [{'label': 'ราคา', 'value': 'Yahoo Finance ผ่าน yfinance ราคารายวันปรับเงินปันผลและแตกพาร์แล้ว'},
@@ -501,7 +510,7 @@ def main():
              meta[-1]]
     # ชื่อ series (ไม่ใช่ data) เพื่อให้แดชบอร์ดอ่านทั้งไฟล์ตามที่เป็น ไม่ตีความเป็นตาราง
     htmp.write_text(json.dumps({'version': VERSION, 'last': last, 'dates': hdates, 'fields': ['close', 'sma50', 'sma200'],
-                                'series': hist, 'meta': hmeta}, ensure_ascii=False, separators=(',', ':'), allow_nan=False),
+                                'series': hist, 'hl_from': len(hdates) - len(hdates[-HL_N:]), 'hl': hl, 'meta': hmeta}, ensure_ascii=False, separators=(',', ':'), allow_nan=False),
                     encoding='utf-8')
     htmp.replace(hout)
     tmp = OUT.with_suffix('.tmp')

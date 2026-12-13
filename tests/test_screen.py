@@ -62,3 +62,9 @@ def test_hist_written(tmp_path):
     c, m50, m200 = h['series']['AAPL']
     assert len(c) == len(m50) == len(m200) == 126
     assert abs(c[-1] - round(mock['AAPL'][-1][4], 2)) < 0.011
+    hh, ll = h['hl']['AAPL']
+    assert h['hl_from'] == 126 - 70 and len(hh) == len(ll) == 70 and hh[-1] >= ll[-1]
+    d = json.loads((tmp_path / 'tf.json').read_text(encoding='utf-8'))
+    a = [r for r in d['stocks'] if r['sym'] == 'AAPL'][0]
+    i = h['dates'].index(a['hi50_date']) - h['hl_from']
+    assert hh[i] == a['hi50'] and max(x for x in hh[-51:-1]) == a['hi50']
