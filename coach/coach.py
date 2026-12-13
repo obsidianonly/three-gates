@@ -16,6 +16,20 @@ for line in open(DOCS, encoding='utf-8'):
         vers[o.get('id')] = o.get('version')
 settings = docs.get('tf') or {}
 prev = docs.get('coach') or {}
+
+
+def as_list(v):  # รายการที่อาจถูกเก็บเป็นข้อความ JSON
+    if isinstance(v, list):
+        return v
+    if isinstance(v, str):
+        try:
+            x = json.loads(v)
+            return x if isinstance(x, list) else []
+        except ValueError:
+            return []
+    return []
+
+
 S = tf['summary']; last = S['last']
 dates = tf['track']['dates']; T = tf['track']['data']
 gate_at = {r['date']: r['gate'] for r in tf['spy']}
@@ -50,9 +64,9 @@ stale_days = sum(1 for i in range((exp - dt.date.fromisoformat(last)).days)
                  if (dt.date.fromisoformat(last) + dt.timedelta(days=i + 1)).weekday() < 5)
 
 # ---------- เลื่อนเชือกของหุ้นที่ถือ ----------
-pstate = {e.get('id'): e for e in (prev.get('evals') or [])}
+pstate = {e.get('id'): e for e in as_list(prev.get('evals')) if isinstance(e, dict)}
 evals = []
-for p in settings.get('positions') or []:
+for p in [x for x in as_list(settings.get('positions')) if isinstance(x, dict)]:
     pid = p.get('id'); sym = str(p.get('sym', '')).upper().strip(); side = 'short' if p.get('side') == 'short' else 'long'
     fill, sh = num(p.get('fill')), num(p.get('shares'))
     ent = str(p.get('entryDate', ''))[:10]
