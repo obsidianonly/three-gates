@@ -1,0 +1,53 @@
+import datetime as dt
+import json
+import math
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def bars(seed, n=300, drift=0.001, start=100.0):
+    out, d, c, x = [], dt.date(2025, 9, 1), start, seed
+    while len(out) < n:
+        d += dt.timedelta(days=1)
+        if d.weekday() >= 5:
+            continue
+        x = (x * 1103515245 + 12345) % 2**31
+        r = drift + (x / 2**31 - 0.5) * 0.02
+        o = c; c = c * (1 + r)
+        out.append([d.isoformat(), o, max(o, c) * 1.005, min(o, c) * 0.995, c, 2e6])
+    return out
+
+
+def run(tmp_path, mock):
+    mp = tmp_path / 'mock.json'; mp.write_text(json.dumps(mock))
+    out = tmp_path / 'tf.json'
+    env = dict(os.environ, TF_MOCK=str(mp))
+    subprocess.run([sys.executable, str(ROOT / 'screen.py'), str(out)], check=True, env=env, cwd=ROOT)
+    return json.loads(out.read_text(encoding='utf-8'))
+
+
+def test_screen_structure_and_rules(tmp_path):
+    mock = {'SPY': bars(1, drift=0.0008), 'AAPL': bars(2, drift=0.004), 'MSFT': bars(3, drift=-0.002),
+            'VEU': bars(4), 'BIL': bars(5, drift=0.0001)}
+    d = run(tmp_path, mock)
+    s = d['summary']
+    assert s['last'] == mock['SPY'][-1][0]
+    assert set(d) >= {'market', 'spy', 'stocks', 'etfs', 'models', 'track', 'summary'}
+    rows = {r['sym']: r for r in d['stocks']}
+    a = rows['AAPL']
+    # ราคาลิมิตและจุดตัดขาดทุนตามสูตร
+    assert math.isclose(a['limit'], round(a['close'] + 0.5 * a['atr'], 2), abs_tol=0.011)
+    assert math.isclose(a['stop_at_limit'], round(a['close'] + 0.5 * a['atr'] - 2 * a['atr'], 2), abs_tol=0.011)
+    # สัญญาณต้องผ่านครบทุกเงื่อนไข
+    for r in d['stocks']:
+        if r['sig']:
+            assert r['g2'] and r['brk'] and s['gate'] and not r['block']
+        assert r['g2'] == all(r[k] for k in ('c_liq', 'c_align', 'c_rising', 'c_near_hi', 'c_rs'))
+    # ข้อมูลย้อนหลังให้ Claude
+    assert len(d['track']['dates']) == 20 and d['track']['dates'][-1] == s['last']
+    assert len(d['track']['data']['AAPL']) == 20
+    assert s['k'] == (4 if s['gate'] else 2)
