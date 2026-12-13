@@ -9,7 +9,7 @@
 #   ประตู 3  ราคาปิดทะลุราคาสูงสุดระหว่างวันของ 50 วันก่อนหน้า และสองเท่า ATR ไม่เกิน 10% ของราคา
 #   เข้า     วันถัดไป คำสั่งลิมิตที่ราคาปิดบวกครึ่ง ATR ได้หุ้นเมื่อราคาต่ำสุดของวันแตะลิมิต (ถ้าเปิดต่ำกว่า ได้ที่ราคาเปิด)
 #   เกราะ    จุดตัดขาดทุนเริ่มต้นสองเท่า ATR ใต้ราคาที่ได้ เงินซื้อ = เงินที่ยอมเสีย / ระยะตัดขาดทุนเป็นสัดส่วนของราคา
-#            ความเสี่ยง 0.5% ต่อไม้ (0.25% เมื่อพอร์ตต่ำกว่าจุดสูงสุดเกิน 10% และหยุดเปิดใหม่เมื่อเกิน 20%)
+#            ความเสี่ยง 0.5% ต่อไม้ (0.25% เมื่อพอร์ตต่ำกว่าจุดสูงสุดเกิน 10%) พอร์ตต่ำกว่าจุดสูงสุดเกิน 20% หยุดเปิดใหม่หนึ่งสัปดาห์
 #            ไม่เกิน 20% ของพอร์ตต่อตัว ความเสี่ยงรวมไม่เกิน 6% ถือไม่เกิน 12 ตัว กลุ่มเดียวกันไม่เกิน 3 ตัว เรียงตาม RS
 #   เชือก    ราคาปิดสูงสุดนับตั้งแต่ซื้อ ลบ 4 ATR เมื่อประตูเปิด หรือ 2 ATR เมื่อปิด เลื่อนขึ้นอย่างเดียว
 #            ขายเมื่อราคาต่ำสุดของวันแตะเชือก (ถ้าเปิดต่ำกว่า ขายที่ราคาเปิด)
@@ -37,6 +37,10 @@ def fnum(x, n=4):
     if x is None or (isinstance(x, float) and not math.isfinite(x)):
         return None
     return round(float(x), n)
+
+
+def cal(a, b):  # จำนวนวันตามปฏิทิน
+    return (dt.date.fromisoformat(b) - dt.date.fromisoformat(a)).days
 
 
 def max_dd(vals, dates):
@@ -92,6 +96,7 @@ def stock_test(D, uni):
     i0 = next(i for i, d in enumerate(dates) if d >= TEST_FROM)
     cash, pos, pending, trades = START_EQ, {}, [], []
     peak = START_EQ
+    pause_until, paused = -1, False   # หยุดเปิดสถานะใหม่ 5 วันทำการ เมื่อพอร์ตลงเกิน 20% (ครั้งเดียวต่อรอบที่ลงลึก)
     eq_d, eq_v, invested = [], [], []
     nan = math.isnan
     for i in range(i0, n):
@@ -118,7 +123,7 @@ def stock_test(D, uni):
                 r0 = p['entry'] - p['init']
                 trades.append({'sym': cols[j], 'entry': p['date'], 'exit': dates[i], 'buy': fnum(p['entry'], 2), 'sell': fnum(px, 2),
                                'r': fnum((px - p['entry']) / r0, 2) if r0 > 0 else None, 'pnl': fnum((px - p['entry']) * p['sh'], 2),
-                               'days': i - p['ei']})
+                               'days': cal(p['date'], dates[i])})
                 del pos[j]
                 continue
             if nan(c):
@@ -128,7 +133,7 @@ def stock_test(D, uni):
                     r0 = p['entry'] - p['init']
                     trades.append({'sym': cols[j], 'entry': p['date'], 'exit': dates[i], 'buy': fnum(p['entry'], 2),
                                    'sell': fnum(p['last'], 2), 'r': fnum((p['last'] - p['entry']) / r0, 2) if r0 > 0 else None,
-                                   'pnl': fnum((p['last'] - p['entry']) * p['sh'], 2), 'days': i - p['ei']})
+                                   'pnl': fnum((p['last'] - p['entry']) * p['sh'], 2), 'days': cal(p['date'], dates[i])})
                     del pos[j]
                 continue
             p['gap'] = 0
@@ -145,7 +150,11 @@ def stock_test(D, uni):
         dd = eq / peak - 1
         eq_d.append(dates[i]); eq_v.append(eq); invested.append(held / eq if eq > 0 else 0)
         # 4) สัญญาณวันนี้ ส่งคำสั่งซื้อพรุ่งนี้
-        if i < n - 1 and gate[i] and dd > -0.20:
+        if dd <= -0.20 and not paused:
+            paused, pause_until = True, i + 5
+        elif dd > -0.20:
+            paused = False
+        if i < n - 1 and gate[i] and i >= pause_until:
             risk = 0.5 if dd >= -0.10 else 0.25
             heat = sum((p['entry'] - p['stop']) * p['sh'] for p in pos.values() if p['stop'] < p['entry'])
             open_n = len(pos)
@@ -165,6 +174,8 @@ def stock_test(D, uni):
                     continue
                 pending.append({'j': j, 'limit': lim, 'atr': a, 'amt': amt})
                 heat += rk; open_n += 1; secn[sector[j]] += 1
+    SC.log('[backtest] สัญญาณวันสุดท้าย ' + dates[-1] + ': ' + ' '.join(sorted(cols[j] for j in np.flatnonzero(SIG[n - 1]))))
+    SC.log('[backtest] ผ่านประตูหุ้นวันสุดท้าย: ' + str(int(g2.iloc[-1].sum())))
     # ราคาปิดของ SPY ช่วงเดียวกัน ปรับให้เริ่มที่เงินต้นเท่ากัน
     spy_v = [START_EQ * spy[i][4] / spy[i0][4] for i in range(i0, n)]
     return eq_d, eq_v, spy_v, invested, trades, len(pos), len(cols)
@@ -200,6 +211,7 @@ def summarize(eq_d, eq_v, spy_v, invested, trades, open_end, n_uni):
         'cagr': fnum(cagr), 'total': fnum(eq_v[-1] / eq_v[0] - 1), 'maxdd': fnum(mdd), 'maxdd_peak': pk, 'maxdd_trough': tr,
         'maxdd_recovered': rec, 'uw_days': uw, 'uw_months': fnum(uw / 30.44, 1), 'exposure': fnum(sum(invested) / len(invested)),
         'spy_cagr': fnum(scagr), 'spy_maxdd': fnum(smdd), 'spy_end': fnum(spy_v[-1], 0),
+        'mar': fnum(cagr / -mdd, 2) if mdd < 0 else None, 'spy_mar': fnum(scagr / -smdd, 2) if smdd < 0 else None,
         'trades': len(trades), 'trades_per_year': fnum(len(trades) / yrs, 1), 'win_rate': fnum(len(wins) / len(rs)) if rs else None,
         'avg_r': fnum(sum(rs) / len(rs), 2) if rs else None, 'avg_win_r': fnum(sum(wins) / len(wins), 2) if wins else None,
         'avg_loss_r': fnum(sum(loss) / len(loss), 2) if loss else None, 'pf': fnum(gp / gl, 2) if gl else None,
