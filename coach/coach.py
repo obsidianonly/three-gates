@@ -81,6 +81,7 @@ for p in [x for x in as_list(settings.get('positions')) if isinstance(x, dict)]:
         and st.get('side') == side and st.get('cur_in') == cur_in and st.get('init_in') == init_in and st.get('stop') is not None
     if same:
         stop, ext, init, hit, hit_stop = st['stop'], st.get('ext'), st.get('init_stop'), st.get('hit', ''), st.get('hit_stop')
+        watch_from = 0
         if st.get('last_date') == dates[-1]:      # รันซ้ำในวันเดียวกัน: ใช้ค่าก่อนเลื่อนของรอบแรก
             i0, stop_prev = len(dates), st.get('stop_prev')
         elif st.get('last_date') in dates:
@@ -92,11 +93,13 @@ for p in [x for x in as_list(settings.get('positions')) if isinstance(x, dict)]:
         ext, hit, hit_stop, stop_prev = None, '', None, None
         if ent >= dates[0]:                       # ซื้อภายใน 20 วันทำการ คำนวณจากวันที่ได้หุ้นได้ครบ
             i0 = next((i for i, d in enumerate(dates) if d >= ent), len(dates))
+            watch_from = i0 + 1                   # วันที่ได้หุ้นไม่นับ เพราะไม่รู้ว่าราคาต่ำสุดเกิดก่อนหรือหลังได้หุ้น
             ae = next((arr[i][1] for i in (i0 - 1, i0) if 0 <= i < len(dates) and arr[i]), None)
             init = init_in if init_in else ((fill - 2 * ae if lg else fill + 2 * ae) if ae else None)
             stop = cur_in or init
         else:                                     # ซื้อนานกว่านั้น เริ่มจากจุดตัดขาดทุนที่ผู้ใช้กรอก
             i0, init = 0, init_in
+            watch_from = len(dates)               # ไม่รู้จุดตัดขาดทุนในอดีต จึงไม่ตรวจการแตะย้อนหลัง
             stop = cur_in or init_in
             if stop is None:
                 a_now = next((x[1] for x in reversed(arr) if x), None)
@@ -109,7 +112,7 @@ for p in [x for x in as_list(settings.get('positions')) if isinstance(x, dict)]:
         if not x:
             continue
         c, a, h, l = x
-        if not hit and ((lg and l <= stop) or (not lg and h >= stop)):
+        if i >= watch_from and not hit and ((lg and l <= stop) or (not lg and h >= stop)):
             hit, hit_stop = dates[i], stop
         k = (4 if gate_at.get(dates[i]) else 2) if lg else 3
         ext = c if ext is None else (max(ext, c) if lg else min(ext, c))
@@ -122,8 +125,11 @@ for p in [x for x in as_list(settings.get('positions')) if isinstance(x, dict)]:
     row = rows.get(sym) or {}; erow = etfs.get(sym) or {}
     name = row.get('name') or erow.get('name') or sym
     sector = row.get('sector') or ('ETF' if erow else '')
+    breach = (lg and c < stop) or (not lg and c > stop)
     if hit:
         warn.append(f'ราคาแตะจุดตัดขาดทุน {money(hit_stop or stop)} เมื่อ {hit} ตรวจในแอปว่าขายไปแล้วหรือยัง')
+    elif breach:
+        warn.append(f'ราคาปิดล่าสุด {money(c)} หลุดจุดตัดขาดทุน {money(stop)} ตรวจในแอปว่าขายไปแล้วหรือยัง')
     if not lg and S['gate']:
         warn.append('ประตูตลาดเปิดแล้ว กฎให้ซื้อคืนสถานะชอร์ตทั้งหมด')
     if lg and sym in ('SH', 'PSQ') and S.get('spy_above50'):
@@ -136,7 +142,7 @@ for p in [x for x in as_list(settings.get('positions')) if isinstance(x, dict)]:
                       k=((4 if S['gate'] else 2) if lg else 3), stop_gap=r2(sg * (c - stop) / c, 4),
                       r_mult=r2(sg * (c - fill) / risk0, 2) if risk0 else None, pnl=r2(sg * (c - fill) * sh),
                       value=r2(c * sh), safe=safe, risk_open=r2(0 if safe else abs(fill - stop) * sh),
-                      add_ok=add_ok, earn=row.get('earn', ''), earn_days=row.get('earn_days'), hit=hit, hit_stop=r2(hit_stop),
+                      add_ok=add_ok, earn=row.get('earn', ''), earn_days=row.get('earn_days'), hit=hit, hit_stop=r2(hit_stop), breach=breach,
                       new=not same, warn=' / '.join(warn), last_date=dates[-1], cur_in=cur_in, init_in=init_in))
 
 # ---------- จำนวนหุ้นของสัญญาณวันนี้ ----------
@@ -187,7 +193,7 @@ orders = []
 for e in evals:
     if not e.get('stop'):
         continue
-    if e.get('hit'):
+    if e.get('hit') or e.get('breach'):
         orders.append(f"ตรวจ {e['sym']}: ราคาแตะจุดตัดขาดทุนแล้ว ถ้ายังไม่ถูกขาย ส่งคำสั่ง{'ขาย' if e['side'] == 'long' else 'ซื้อคืน'}ทั้งหมดคืนนี้")
     elif e['side'] == 'short' and S['gate']:
         orders.append(f"ซื้อคืน {e['sym']} ทั้งหมด เพราะประตูตลาดเปิดแล้ว")
@@ -236,6 +242,6 @@ facts = {'versions': {'coach': vers.get('coach'), 'lesson': vers.get('lesson')},
                                          'slope200', 'adv_m', 'volx', 'earn', 'earn_days', 'earn_known')} for q in picks[:10]],
          'more_signals': [q['sym'] for q in picks[10:]], 'blocked': blocked[:8],
          'positions': [{k: e.get(k) for k in ('sym', 'side', 'shares', 'fill', 'close', 'stop_prev', 'stop', 'moved', 'k', 'r_mult',
-                                              'pnl', 'safe', 'hit', 'warn', 'earn', 'earn_days', 'add_ok')} for e in evals],
+                                              'pnl', 'safe', 'hit', 'breach', 'warn', 'earn', 'earn_days', 'add_ok')} for e in evals],
          'inverse': inv, 'short_ideas': S.get('short_signals', [])[:8]}
 print(json.dumps(facts, ensure_ascii=False, separators=(',', ':')))
