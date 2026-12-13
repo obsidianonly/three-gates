@@ -68,3 +68,33 @@ def test_hist_written(tmp_path):
     a = [r for r in d['stocks'] if r['sym'] == 'AAPL'][0]
     i = h['dates'].index(a['hi50_date']) - h['hl_from']
     assert hh[i] == a['hi50'] and max(x for x in hh[-51:-1]) == a['hi50']
+
+
+def test_backtest_mock(tmp_path):
+    import json, random, datetime as dt, csv, subprocess, sys, os
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    random.seed(3)
+    syms = [r['Symbol'] for r in csv.DictReader(open(root / 'data' / 'sp500.csv'))][:20]
+    days, d = [], dt.date(2006, 10, 2)
+    while d <= dt.date(2012, 6, 29):
+        if d.weekday() < 5:
+            days.append(d.isoformat())
+        d += dt.timedelta(days=1)
+    m = {}
+    for s in syms + ['SPY', 'BIL', 'VTI', 'VEA', 'IEF', 'VNQ', 'DBC', 'VEU', 'AGG']:
+        c, out = 50 + random.random() * 50, []
+        for day in days:
+            o = c * (1 + random.gauss(0, 0.004)); c = max(1, c * (1 + 0.0006 + random.gauss(0, 0.015)))
+            out.append([day, round(o, 2), round(max(o, c) * 1.006, 2), round(min(o, c) * 0.994, 2), round(c, 2), 3e6])
+        m[s] = out
+    mock = tmp_path / 'mock.json'; mock.write_text(json.dumps(m))
+    out = tmp_path / 'bt.json'
+    env = dict(os.environ, TF_MOCK=str(mock))
+    subprocess.run([sys.executable, str(root / 'backtest.py'), str(out)], check=True, env=env, cwd=root)
+    b = json.loads(out.read_text(encoding='utf-8'))
+    s = b['summary']
+    assert s['from'] >= '2008-01-02' and s['trades'] > 0 and s['maxdd'] <= 0
+    assert sum(x['n'] for x in b['rbuckets']) == len([t for t in b['recent']]) or sum(x['n'] for x in b['rbuckets']) >= len(b['recent'])
+    assert {r['id'] for r in b['etf']} == {'core', 'gtaa', 'gem', 'spy'}
+    assert b['curve'][-1]['date'] == s['to']
