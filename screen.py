@@ -135,7 +135,7 @@ def download(syms, start):
         m = json.load(open(MOCK, encoding='utf-8'))
         return {s: m[s] for s in syms if s in m}
     import yfinance as yf
-    out, todo = {}, list(syms)
+    out, todo, prev_missing = {}, list(syms), None
     for attempt in range(4):
         failed = []
         for i in range(0, len(todo), 100):
@@ -157,8 +157,9 @@ def download(syms, start):
             time.sleep(2)
         log(f'[price] รอบ {attempt + 1}: ได้ {len(out)} ตัว ขาด {len(failed)} ตัว')
         todo = failed
-        if not todo:
+        if not todo or len(todo) == prev_missing:  # ไม่มีตัวที่ขาด หรือดึงซ้ำแล้วไม่ได้เพิ่ม (มักเป็นหุ้นที่เลิกซื้อขาย)
             break
+        prev_missing = len(todo)
         time.sleep(20 * (attempt + 1))
     if todo:
         log('[price] ดึงไม่ได้:', ' '.join(todo[:60]))
