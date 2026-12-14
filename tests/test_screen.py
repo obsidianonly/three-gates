@@ -96,5 +96,6 @@ def test_backtest_mock(tmp_path):
     s = b['summary']
     assert s['from'] >= '2008-01-02' and s['trades'] > 0 and s['maxdd'] <= 0
     assert sum(x['n'] for x in b['rbuckets']) == len([t for t in b['recent']]) or sum(x['n'] for x in b['rbuckets']) >= len(b['recent'])
-    assert {r['id'] for r in b['etf']} == {'core', 'gtaa', 'gem', 'spy'}
+    assert {r['id'] for r in b['etf']} == {'core', 'gtaa', 'gtaa_rb', 'gtaa_bh', 'gem', 'spy'}
+    assert len(b['etf_period']['rb_month_cagr']) == 12
     assert b['curve'][-1]['date'] == s['to']

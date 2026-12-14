@@ -54,8 +54,8 @@ def max_dd(vals, dates):
     return worst, w
 
 
-def yearly(vals, dates):
-    out, prev = {}, None
+def yearly(vals, dates, base0=None):  # base0 = มูลค่าก่อนจุดแรก (ถ้ามี) ให้ปีแรกนับครบ
+    out, prev = {}, base0
     for i, d in enumerate(dates):
         if i == len(dates) - 1 or dates[i + 1][:4] != d[:4]:
             base = prev if prev is not None else vals[0]
@@ -221,6 +221,10 @@ def summarize(eq_d, eq_v, spy_v, invested, trades, open_end, n_uni):
     }
 
 
+def prev_m(months, m):
+    return months[months.index(m) - 1]
+
+
 def etf_models(D):
     def mclose(sym):
         return {ym: c for ym, c, _ in SC.S(D[sym]).month_ends()} if sym in D else {}
@@ -232,8 +236,12 @@ def etf_models(D):
         vals = [M[sym].get(x) for x in months[max(0, i - k + 1):i + 1]]
         return vals if len(vals) == k and all(v for v in vals) else None
     ret = lambda s, a, b: M[s][b] / M[s][a] - 1
-    out = {'core': [], 'gtaa': [], 'gem': [], 'spy': []}
+    out = {'core': [], 'gtaa': [], 'gtaa_rb': [], 'gtaa_bh': [], 'gem': [], 'spy': []}
     used = []
+    G = SC.GTAA
+    hold_rb = hold_bh = None
+    rbm = {m: None for m in range(1, 13)}   # ปรับพอร์ตปีละครั้ง ทดลองทุกเดือนของปี ดูว่าเดือนที่เลือกมีผลแค่ไหน
+    rbr = {}
     for a, b in zip(months, months[1:]):
         if not all(a in M[s] and b in M[s] for s in need) or not all(hist(s, 13, a) for s in need):
             continue
@@ -243,10 +251,32 @@ def etf_models(D):
         r12 = {s: M[s][a] / hist(s, 13, a)[0] - 1 for s in ('SPY', 'VEU', 'BIL')}
         hold = ('SPY' if r12['SPY'] >= r12['VEU'] else 'VEU') if r12['SPY'] > r12['BIL'] else 'AGG'
         out['core'].append(core); out['gtaa'].append(gt); out['gem'].append(ret(hold, a, b)); out['spy'].append(ret('SPY', a, b))
+        # ห้าสินทรัพย์ ถือตลอด ไม่ใช้เส้น 10 เดือน: ปรับกลับ 20% เท่ากันทุกสิ้นธันวาคม และแบบซื้อครั้งเดียวไม่ปรับเลย
+        if hold_rb is None:
+            hold_rb = {x: 1 / len(G) for x in G}; hold_bh = dict(hold_rb)
+            rbm = {m: dict(hold_rb) for m in rbm}
+        def step(h):  # เลื่อนมูลค่าแต่ละตัวหนึ่งเดือน คืนผลตอบแทนของทั้งพอร์ต
+            before = sum(h.values())
+            for x in G:
+                h[x] *= 1 + ret(x, a, b)
+            return sum(h.values()) / before - 1
+        def even(h):
+            tot = sum(h.values())
+            for x in G:
+                h[x] = tot / len(G)
+        out['gtaa_rb'].append(step(hold_rb)); out['gtaa_bh'].append(step(hold_bh))
+        for m, h in rbm.items():
+            rbr.setdefault(m, []).append(step(h))
+            if int(b[5:7]) == m:
+                even(h)
+        if b[5:7] == '12':
+            even(hold_rb)
         used.append(b)
     if not used:
         return [], [], []
-    names = {'core': 'แบบที่หนึ่ง SPY กับเส้น 10 เดือน', 'gtaa': 'แบบที่สอง ห้าสินทรัพย์', 'gem': 'แบบที่สาม โมเมนตัมคู่', 'spy': 'ถือ SPY ตลอด'}
+    names = {'core': 'แบบที่หนึ่ง SPY กับเส้น 10 เดือน', 'gtaa': 'แบบที่สอง ห้าสินทรัพย์ ใช้เส้น 10 เดือน',
+             'gtaa_rb': 'ห้าสินทรัพย์ ถือตลอด ปรับกลับ 20% ทุกปี', 'gtaa_bh': 'ห้าสินทรัพย์ ซื้อครั้งเดียว ไม่ปรับเลย',
+             'gem': 'แบบที่สาม โมเมนตัมคู่', 'spy': 'ถือ SPY ตลอด'}
     rows, curves, years = [], {}, {}
     for k, rets in out.items():
         v, cur = [], START_EQ
@@ -254,13 +284,23 @@ def etf_models(D):
             cur *= 1 + r; v.append(cur)
         yrs = len(rets) / 12
         mdd, _ = max_dd([START_EQ] + v, [used[0]] + used)
-        yr = yearly(v, used)
+        yr = yearly(v, used, START_EQ)
+        mu = sum(rets) / len(rets); vol = (sum((r - mu) ** 2 for r in rets) / (len(rets) - 1)) ** 0.5 * 12 ** 0.5
         rows.append({'id': k, 'name': names[k], 'cagr': fnum((v[-1] / START_EQ) ** (1 / yrs) - 1), 'maxdd': fnum(mdd),
-                     'worst_year': fnum(min(yr.values())), 'end': fnum(v[-1], 0)})
+                     'worst_year': fnum(min(yr.values())), 'best_year': fnum(max(yr.values())), 'vol': fnum(vol), 'end': fnum(v[-1], 0)})
         curves[k] = v
         for y, r in yr.items():
             years.setdefault(y, {'year': y})[k] = fnum(r)
-    return rows, [years[y] for y in sorted(years)], {'from': used[0], 'to': used[-1]}
+    yrs = len(used) / 12
+    def cg(rets):
+        cur = 1.0
+        for r in rets:
+            cur *= 1 + r
+        return cur ** (1 / yrs) - 1
+    period = {'from': used[0], 'to': used[-1],
+              'rb_month_cagr': {str(m): fnum(cg(r)) for m, r in rbr.items()},
+              'assets': [{'sym': x, 'cagr': fnum((M[x][used[-1]] / M[x][prev_m(months, used[0])]) ** (1 / yrs) - 1)} for x in G + ['BIL']]}
+    return rows, [years[y] for y in sorted(years)], period
 
 
 def main():
