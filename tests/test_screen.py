@@ -98,4 +98,7 @@ def test_backtest_mock(tmp_path):
     assert sum(x['n'] for x in b['rbuckets']) == len([t for t in b['recent']]) or sum(x['n'] for x in b['rbuckets']) >= len(b['recent'])
     assert {r['id'] for r in b['etf']} == {'core', 'gtaa', 'gtaa_rb', 'gtaa_bh', 'gem', 'spy'}
     assert len(b['etf_period']['rb_month_cagr']) == 12
+    assert [v['id'] for v in b['vol_test']] == ['base', 'v12', 'v15']
+    st = json.loads((tmp_path / 'bt_stocks.json').read_text(encoding='utf-8'))
+    assert st['rows'] and all(r['time_in'] <= 1 for r in st['rows'])
     assert b['curve'][-1]['date'] == s['to']
