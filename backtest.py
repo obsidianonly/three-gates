@@ -6,7 +6,8 @@
 #   ประตู 1  SPY ปิดวันสุดท้ายของสัปดาห์เหนือเส้น 200 วัน จึงเปิดสถานะใหม่ได้
 #   ประตู 2  ราคา >= $10 ซื้อขายเฉลี่ย 50 วัน >= $20 ล้าน ราคา > SMA50 > SMA200 SMA200 สูงกว่า 20 วันก่อน
 #            ราคาปิด >= 75% ของจุดสูงสุดรอบปี และผลตอบแทน 6 เดือนชนะ SPY
-#   ประตู 3  ราคาปิดทะลุราคาสูงสุดระหว่างวันของ 50 วันก่อนหน้า และสองเท่า ATR ไม่เกิน 10% ของราคา
+#   ประตู 3  ราคาปิดทะลุราคาสูงสุดระหว่างวันของ 50 วันก่อนหน้า ปริมาณซื้อขายวันนั้นอย่างน้อย 1.2 เท่าของค่าเฉลี่ย 50 วัน
+#            และสองเท่า ATR ไม่เกิน 10% ของราคา
 #   เข้า     วันถัดไป คำสั่งลิมิตที่ราคาปิดบวกครึ่ง ATR ได้หุ้นเมื่อราคาต่ำสุดของวันแตะลิมิต (ถ้าเปิดต่ำกว่า ได้ที่ราคาเปิด)
 #   เกราะ    จุดตัดขาดทุนเริ่มต้นสองเท่า ATR ใต้ราคาที่ได้ เงินซื้อ = เงินที่ยอมเสีย / ระยะตัดขาดทุนเป็นสัดส่วนของราคา
 #            ความเสี่ยง 0.5% ต่อไม้ (0.25% เมื่อพอร์ตต่ำกว่าจุดสูงสุดเกิน 10%) พอร์ตต่ำกว่าจุดสูงสุดเกิน 20% หยุดเปิดใหม่หนึ่งสัปดาห์
@@ -378,20 +379,22 @@ def etf_models(D):
 
 
 def main():
+    import numpy as np
     uni = SC.universe()
     D = SC.download(list(uni) + ETF_SYMS, DL_START)
     if 'SPY' not in D:
         raise SystemExit('ไม่มีข้อมูล SPY')
     P = prep(D, uni)
-    eq_d, eq_v, spy_v, invested, trades, open_end, n_uni = stock_test(P)
+    eq_d, eq_v, spy_v, invested, trades, open_end, n_uni = stock_test(P, SC.VOL_MIN)
     summ = summarize(eq_d, eq_v, spy_v, invested, trades, open_end, n_uni)
-    # ทดสอบเพิ่ม: บังคับให้วันทะลุมีปริมาณซื้อขายสูงกว่าค่าเฉลี่ย 50 วัน
+    # เทียบเงื่อนไขปริมาณซื้อขายวันทะลุ: ไม่ใช้เลย ระดับที่ระบบใช้ และเข้มขึ้น
     keep = ('cagr', 'maxdd', 'end', 'trades', 'win_rate', 'avg_r', 'pf', 'max_loss_streak', 'exposure', 'mar')
-    vol_test = [dict({'id': 'base', 'name': 'ระบบปัจจุบัน ไม่ดูปริมาณซื้อขาย'}, **{k: summ[k] for k in keep})]
-    for vm in (1.2, 1.5):
-        v = summarize(*stock_test(P, vm))
-        vol_test.append(dict({'id': f'v{int(vm * 10)}', 'name': f'ต้องมีปริมาณซื้อขายวันทะลุ {vm} เท่าของค่าเฉลี่ยขึ้นไป'}, **{k: v[k] for k in keep}))
+    vol_test = []
+    for vid, vm, nm in (('none', None, 'ไม่ดูปริมาณซื้อขาย'), ('v12', SC.VOL_MIN, f'ปริมาณ {SC.VOL_MIN} เท่าขึ้นไป (ระบบใช้อยู่)'), ('v15', 1.5, 'ปริมาณ 1.5 เท่าขึ้นไป')):
+        v = summ if vm == SC.VOL_MIN else summarize(*stock_test(P, vm))
+        vol_test.append(dict({'id': vid, 'name': nm, 'current': vm == SC.VOL_MIN}, **{k: v[k] for k in keep}))
         SC.log(f"[backtest] volume >= {vm}: CAGR {v['cagr']} maxDD {v['maxdd']} trades {v['trades']} avgR {v['avg_r']}")
+    P['SIG'] = P['SIG'] & (np.nan_to_num(P['VOLX'], nan=0.0) >= SC.VOL_MIN)   # หุ้นรายตัวใช้กฎเดียวกับระบบ
     ps = per_stock(P)
     STK.write_text(json.dumps({'version': 1, 'made': dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds'), 'rows': ps},
                               ensure_ascii=False, separators=(',', ':'), allow_nan=False), encoding='utf-8')
@@ -417,6 +420,7 @@ def main():
         'etf_period': etf_period, 'recent': trades[-40:][::-1], 'vol_test': vol_test,
         'meta': [{'label': 'ราคา', 'value': 'Yahoo Finance ผ่าน yfinance ราคารายวันปรับเงินปันผลและแตกพาร์แล้ว'},
                  {'label': 'ช่วงทดสอบ', 'value': f"{summ['from']} ถึง {summ['to']} เงินต้น ${START_EQ:,.0f}"},
+                 {'label': 'เงื่อนไขปริมาณซื้อขาย', 'value': f'วันทะลุต้องมีปริมาณซื้อขายอย่างน้อย {SC.VOL_MIN} เท่าของค่าเฉลี่ย 50 วันก่อนหน้า'},
                  {'label': 'ข้อจำกัด', 'value': 'ใช้รายชื่อ S&P 500 และ Nasdaq-100 ปัจจุบัน ไม่มีหุ้นที่ถูกถอดออกหรือล้มหายไป ผลจึงดีกว่าความจริง ไม่มีตัวกรองวันประกาศงบ ไม่คิดดอกเบี้ยเงินสด คิดค่าเสียเปรียบราคา 0.05% ต่อขา'},
                  {'label': 'backtest.py', 'value': code, 'type': 'code', 'lang': 'python'}],
     }

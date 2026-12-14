@@ -29,6 +29,7 @@ LOOKBACK_DAYS = 700      # ปฏิทิน ~ 480 วันทำการ: �
 TRACK_N = 20             # เก็บราคาปิด ATR สูงสุด ต่ำสุด ย้อนหลังกี่วันทำการ ให้ Claude ใช้เลื่อนเชือก
 EARN_WINDOW = 10         # สแกนปฏิทินประกาศงบล่วงหน้ากี่วันทำการ
 HIST_N = 252             # ประวัติราคาปิดและเส้นค่าเฉลี่ยกี่วันทำการ (ราว 1 ปี) สำหรับกราฟหุ้นรายตัว
+VOL_MIN = 1.2           # วันที่ราคาทะลุ ปริมาณซื้อขายต้องอย่างน้อยกี่เท่าของค่าเฉลี่ย 50 วันก่อนหน้า (ผลทดสอบย้อนหลังดีกว่าไม่ใช้)
 HL_N = 70                # ราคาสูงสุดและต่ำสุดรายวันย้อนหลังกี่วันทำการ (ครอบช่วง 50 วันที่ใช้หาจุดทะลุ)
 ET = ZoneInfo('America/New_York')
 SP500_URL = 'https://raw.githubusercontent.com/datasets/s-and-p-500-companies/main/data/constituents.csv'
@@ -382,6 +383,7 @@ def main():
                      'lo50': r2(x['lo50']), 'hi50_date': x['hi50_date'], 'to_hi50': r2(c / x['hi50'] - 1, 4) if x['hi50'] else None, 'volx': r2(x['volx']),
                      'c_liq': cond['liq'], 'c_align': cond['align'], 'c_rising': cond['rising'], 'c_near_hi': cond['near_hi'],
                      'c_rs': cond['rs'], 'g2': g2, 'brk': brk, 's_ok': s_ok, 's_brk': s_brk,
+                     'c_vol': x['volx'] is not None and x['volx'] >= VOL_MIN,
                      'limit': r2(c + 0.5 * a), 'stop_dist': r2(2 * a), 'stop_at_limit': r2(c + 0.5 * a - 2 * a),
                      's_limit': r2(c - 0.5 * a), 's_stop_at_limit': r2(c - 0.5 * a + 2 * a)})
     vals = sorted(r['ret6'] for r in rows)
@@ -410,6 +412,7 @@ def main():
         if r['brk'] and r['g2']:
             if not gate: block.append('ประตูตลาดปิด')
             if r['atr_pct'] * 2 > 0.10: block.append('เหวี่ยงเกิน 10%')
+            if not r['c_vol']: block.append(f'ปริมาณซื้อขายวันทะลุต่ำกว่า {VOL_MIN} เท่าของค่าเฉลี่ย')
             if r['earn_days'] is not None and r['earn_days'] <= 5: block.append('ใกล้ประกาศงบ')
         r['block'] = ' / '.join(block)
         r['sig'] = r['g2'] and r['brk'] and not block
@@ -500,7 +503,7 @@ def main():
                        'blocked': [r['sym'] for r in rows if r['g2'] and r['brk'] and r['block']],
                        'short_signals': [r['sym'] for r in rows if r['s_sig']], 'universe': len(rows),
                        'missing': sorted(set(uni) - set(D)), 'earnings': bool(earn_src), 'earnings_src': earn_src,
-                       'earnings_window': EARN_WINDOW}}
+                       'earnings_window': EARN_WINDOW, 'vol_min': VOL_MIN}}
     OUT.parent.mkdir(parents=True, exist_ok=True)
     hout = OUT.parent / 'hist.json'
     htmp = hout.with_suffix('.tmp')

@@ -45,12 +45,29 @@ def test_screen_structure_and_rules(tmp_path):
     # สัญญาณต้องผ่านครบทุกเงื่อนไข
     for r in d['stocks']:
         if r['sig']:
-            assert r['g2'] and r['brk'] and s['gate'] and not r['block']
+            assert r['g2'] and r['brk'] and s['gate'] and not r['block'] and r['c_vol']
+        if r['g2'] and r['brk'] and not r['c_vol']:
+            assert not r['sig'] and 'ปริมาณซื้อขาย' in r['block']
         assert r['g2'] == all(r[k] for k in ('c_liq', 'c_align', 'c_rising', 'c_near_hi', 'c_rs'))
     # ข้อมูลย้อนหลังให้ Claude
     assert len(d['track']['dates']) == 20 and d['track']['dates'][-1] == s['last']
     assert len(d['track']['data']['AAPL']) == 20
     assert s['k'] == (4 if s['gate'] else 2)
+
+
+def test_volume_rule(tmp_path):
+    # หุ้นขาขึ้นแรงที่ปิดทะลุวันสุดท้าย: ปริมาณเท่าเดิมต้องติดกฎ ปริมาณสองเท่าต้องเป็นสัญญาณ (ถ้าประตูตลาดเปิด)
+    up = bars(2, drift=0.004)
+    up[-1][4] = max(b[2] for b in up[-51:-1]) * 1.01; up[-1][2] = up[-1][4] * 1.002
+    for vol, ok in ((2e6, False), (4e6, True)):
+        m = {'SPY': bars(1, drift=0.0008), 'AAPL': [b[:5] + [b[5]] for b in up], 'VEU': bars(4), 'BIL': bars(5, drift=0.0001)}
+        m['AAPL'][-1] = m['AAPL'][-1][:5] + [vol]
+        d = run(tmp_path, m); a = {r['sym']: r for r in d['stocks']}['AAPL']
+        assert a['brk'] and a['c_vol'] is ok
+        if not ok:
+            assert not a['sig'] and 'ปริมาณซื้อขาย' in a['block']
+        elif d['summary']['gate'] and a['g2'] and not a['block']:
+            assert a['sig']
 
 
 def test_hist_written(tmp_path):
@@ -86,7 +103,7 @@ def test_backtest_mock(tmp_path):
         c, out = 50 + random.random() * 50, []
         for day in days:
             o = c * (1 + random.gauss(0, 0.004)); c = max(1, c * (1 + 0.0006 + random.gauss(0, 0.015)))
-            out.append([day, round(o, 2), round(max(o, c) * 1.006, 2), round(min(o, c) * 0.994, 2), round(c, 2), 3e6])
+            out.append([day, round(o, 2), round(max(o, c) * 1.006, 2), round(min(o, c) * 0.994, 2), round(c, 2), round(3e6 * random.lognormvariate(0, 0.4))])
         m[s] = out
     mock = tmp_path / 'mock.json'; mock.write_text(json.dumps(m))
     out = tmp_path / 'bt.json'
@@ -98,7 +115,7 @@ def test_backtest_mock(tmp_path):
     assert sum(x['n'] for x in b['rbuckets']) == len([t for t in b['recent']]) or sum(x['n'] for x in b['rbuckets']) >= len(b['recent'])
     assert {r['id'] for r in b['etf']} == {'core', 'gtaa', 'gtaa_rb', 'gtaa_bh', 'gem', 'spy'}
     assert len(b['etf_period']['rb_month_cagr']) == 12
-    assert [v['id'] for v in b['vol_test']] == ['base', 'v12', 'v15']
+    assert [v['id'] for v in b['vol_test']] == ['none', 'v12', 'v15']
     st = json.loads((tmp_path / 'bt_stocks.json').read_text(encoding='utf-8'))
     assert st['rows'] and all(r['time_in'] <= 1 for r in st['rows'])
     assert b['curve'][-1]['date'] == s['to']
