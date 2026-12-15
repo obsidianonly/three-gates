@@ -119,3 +119,38 @@ def test_backtest_mock(tmp_path):
     st = json.loads((tmp_path / 'bt_stocks.json').read_text(encoding='utf-8'))
     assert st['rows'] and all(r['time_in'] <= 1 for r in st['rows'])
     assert b['curve'][-1]['date'] == s['to']
+
+
+def _yahoo_frame(last_partial):
+    """ตารางแบบที่ yf.download คืน (หลายตัว) ถ้า last_partial แถวสุดท้ายราคาว่างแต่มีปริมาณ เหมือนที่ Yahoo ส่งหลังตลาดปิด"""
+    import numpy as np
+    import pandas as pd
+    idx = pd.to_datetime(['2026-12-10', '2026-12-11', '2026-12-14'])
+    cols = pd.MultiIndex.from_product([['SPY', 'AAPL'], ['Open', 'High', 'Low', 'Close', 'Volume']])
+    row = [10.0, 11.0, 9.0, 10.5, 1e6]
+    last = [np.nan, np.nan, np.nan, np.nan, 2e6] if last_partial else row
+    return pd.DataFrame([row * 2, row * 2, last * 2], index=idx, columns=cols)
+
+
+def test_partial_last_bar_detected():
+    sys.path.insert(0, str(ROOT)); import screen as SC
+    assert SC.partial_last(_yahoo_frame(True), 'SPY') == '2026-12-14'
+    assert SC.partial_last(_yahoo_frame(False), 'SPY') is None
+    assert SC.partial_last(_yahoo_frame(True), 'MSFT') is None
+    bars_ = SC.frame_bars(_yahoo_frame(True), 'SPY')
+    assert bars_[-1][0] == '2026-12-11'          # frame_bars ยังตัดแถวที่ว่างทิ้งเหมือนเดิม
+
+
+def test_fill_partial_appends_and_keeps_dates_aligned():
+    sys.path.insert(0, str(ROOT)); import screen as SC
+    base = [['2026-12-11', 10.0, 11.0, 9.0, 10.5, 1e6]]
+    B = {'SPY': list(base), 'AAPL': list(base), 'MSFT': list(base)}
+    SC.fill_partial(B, {'SPY': '2026-12-14', 'AAPL': '2026-12-14'},
+                    fetch=lambda s, d: [d, 20.0, 21.0, 19.0, 20.0, 5e5] if s != 'MSFT' else None)
+    assert B['SPY'][-1] == ['2026-12-14', 20.0, 21.0, 19.0, 20.0, 5e5]
+    assert B['AAPL'][-1][0] == '2026-12-14' and B['MSFT'][-1][0] == '2026-12-11'
+    # เติม SPY ไม่ได้: ตัวอื่นต้องไม่ล้ำหน้า SPY
+    B = {'SPY': list(base), 'AAPL': list(base)}
+    SC.fill_partial(B, {'SPY': '2026-12-14', 'AAPL': '2026-12-14'},
+                    fetch=lambda s, d: None if s == 'SPY' else [d, 20.0, 21.0, 19.0, 20.0, 5e5])
+    assert B['SPY'][-1][0] == '2026-12-11' and B['AAPL'][-1][0] == '2026-12-11'

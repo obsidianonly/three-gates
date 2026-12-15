@@ -132,13 +132,84 @@ def frame_bars(df, tk):
     return out
 
 
+def partial_last(df, tk):
+    """วันของแท่งล่าสุดที่ Yahoo ส่งมาไม่ครบ (ราคาเปิด สูง ต่ำ ปิด ว่าง แต่มีปริมาณซื้อขาย) ถ้าไม่มีคืน None
+    Yahoo มักส่งแท่งของวันทำการล่าสุดแบบนี้อยู่หลายชั่วโมงหลังตลาดปิด frame_bars ตัดแถวนี้ทิ้ง จึงต้องเติมจากที่อื่น"""
+    import pandas as pd
+    if df is None or df.empty:
+        return None
+    if isinstance(df.columns, pd.MultiIndex):
+        if tk not in df.columns.get_level_values(0):
+            return None
+        sub = df[tk]
+    else:
+        sub = df
+    sub = sub.dropna(how='all')
+    if sub.empty:
+        return None
+    row = sub.iloc[-1]
+    if pd.isna(row['Close']) and pd.notna(row['Volume']) and row['Volume'] > 0:
+        return pd.Timestamp(sub.index[-1]).strftime('%Y-%m-%d')
+    return None
+
+
+def meta_bar(s, day):
+    """แท่งของวัน day จากข้อมูลสรุปการซื้อขายของ Yahoo (ราคาปิด สูง ต่ำ ปริมาณ) ใช้เมื่อแท่งรายวันยังว่าง
+    ข้อมูลสรุปไม่มีราคาเปิด จึงใช้ราคาปิดแทน (ระบบใช้แค่ สูง ต่ำ ปิด ปริมาณ ในการคำนวณ)"""
+    import yfinance as yf
+    t = yf.Ticker(ysym(s))
+    t.history(period='5d', interval='1d', auto_adjust=True)
+    m = t.history_metadata or {}
+    c, h, l, v, tm = (m.get(k) for k in ('regularMarketPrice', 'regularMarketDayHigh', 'regularMarketDayLow',
+                                         'regularMarketVolume', 'regularMarketTime'))
+    if isinstance(tm, (int, float)):
+        tm = dt.datetime.fromtimestamp(tm, ET)
+    if tm is None or not hasattr(tm, 'astimezone') or tm.astimezone(ET).date().isoformat() != day:
+        return None
+    c, h, l = (float(x) if x else 0.0 for x in (c, h, l))
+    if not c > 0:
+        return None
+    h = max(h if h > 0 else c, c); l = min(l if l > 0 else c, c)
+    return [day, c, h, l, c, float(v or 0)]
+
+
+def fill_partial(B, pend, fetch=meta_bar):
+    """เติมแท่งล่าสุดที่ Yahoo ยังส่งมาไม่ครบ pend = {symbol: วันของแท่งที่ว่าง}
+    ถ้าเติม SPY ไม่ได้ ตัดแท่งที่เติมของตัวอื่นออกด้วย เพื่อให้ทุกตัวจบที่วันเดียวกับ SPY"""
+    from concurrent.futures import ThreadPoolExecutor
+    todo = {s: d for s, d in pend.items() if s in B and B[s] and d > B[s][-1][0]}
+    if not todo:
+        return
+
+    def one(s):
+        for i in range(3):
+            try:
+                return fetch(s, todo[s])
+            except Exception:
+                time.sleep(2 * (i + 1))
+        return None
+    with ThreadPoolExecutor(8) as ex:
+        got = dict(zip(todo, ex.map(one, list(todo))))
+    for s, bar in got.items():
+        if bar:
+            B[s].append(bar)
+    bad = sorted(s for s, bar in got.items() if not bar)
+    log(f'[price] แท่งล่าสุดที่ Yahoo ส่งมาไม่ครบ {len(todo)} ตัว เติมได้ {len(todo) - len(bad)} ตัว'
+        + (' เติมไม่ได้: ' + ' '.join(bad[:30]) if bad else ''))
+    if 'SPY' in B and B['SPY']:
+        last = B['SPY'][-1][0]
+        for s in B:
+            while B[s] and B[s][-1][0] > last:
+                B[s].pop()
+
+
 def download(syms, start):
     """ดึงแท่งรายวันทีละ 100 ตัว ดึงซ้ำตัวที่พลาดสูงสุด 3 รอบ คืน {symbol: [[date,o,h,l,c,v], ...]}"""
     if MOCK:
         m = json.load(open(MOCK, encoding='utf-8'))
         return {s: m[s] for s in syms if s in m}
     import yfinance as yf
-    out, todo, prev_missing = {}, list(syms), None
+    out, todo, prev_missing, pend = {}, list(syms), None, {}
     for attempt in range(4):
         failed = []
         for i in range(0, len(todo), 100):
@@ -155,6 +226,9 @@ def download(syms, start):
                 b = frame_bars(df, ysym(s).upper())
                 if len(b) >= 60:
                     out[s] = b
+                    p = partial_last(df, ysym(s).upper())
+                    if p:
+                        pend[s] = p
                 else:
                     failed.append(s)
             time.sleep(2)
@@ -166,6 +240,7 @@ def download(syms, start):
         time.sleep(20 * (attempt + 1))
     if todo:
         log('[price] ดึงไม่ได้:', ' '.join(todo[:60]))
+    fill_partial(out, pend)
     return out
 
 
