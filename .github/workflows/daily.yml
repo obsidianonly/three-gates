@@ -1,27 +1,10 @@
 name: daily-screen
 
 on:
-  schedule:
-    # 22:17 UTC Mon-Fri = 05:17 Bangkok Tue-Sat, after the US close
-    - cron: "17 22 * * 1-5"
-    # backup run 23:47 UTC = 06:47 Bangkok; skips itself when the first run already succeeded
-    - cron: "47 23 * * 1-5"
   workflow_dispatch:
-    inputs:
-      force:
-        description: "Recompute even if the data is already current"
-        type: boolean
-        default: false
-
-permissions:
-  contents: write
-
-concurrency:
-  group: daily-screen
-  cancel-in-progress: false
 
 jobs:
-  screen:
+  diag:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -29,21 +12,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          cache: pip
-      - run: pip install -r requirements.txt
-      - name: Screen
-        env:
-          FORCE: ${{ inputs.force && '1' || '' }}
-        run: python screen.py data/tf.json
-      - name: Commit results
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/
-          if git diff --staged --quiet; then
-            echo "no changes"
-          else
-            git commit -m "data: screen $(date -u +%Y-%m-%d)"
-            git pull --rebase origin main
-            git push
-          fi
+      - run: pip install -q -r requirements.txt
+      - run: mkdir -p /tmp/out && python screen.py /tmp/out/tf.json
+      - run: |
+          python - <<'PY'
+          import json
+          t = json.load(open('/tmp/out/tf.json')); h = json.load(open('/tmp/out/hist.json'))
+          s = t['summary']; spy = next(m for m in t['market'] if m['sym'] == 'SPY')
+          print('CHECK last', s['last'], 'hist last', h['last'], 'gate', s['gate'], 'k', s['k'], 'n_g2', s['n_g2'],
+                'signals', s['signals'], 'blocked', s['blocked'], 'stocks', len(t['stocks']), 'missing', len(s['missing']))
+          print('CHECK SPY', {k: spy[k] for k in ('close', 'chg', 'sma50', 'sma200', 'gap200', 'slope200')})
+          for r in t['stocks'][:3] + [x for x in t['stocks'] if x['sym'] in ('AAPL', 'BR')]:
+              print('CHECK', r['sym'], r['close'], 'chg', r['chg'], 'volx', r['volx'], 'adv_m', r['adv_m'])
+          PY
