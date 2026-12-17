@@ -96,22 +96,43 @@ def prep(D, uni):  # เตรียมตารางราคาและส�
     n = len(dates)
     SC.log('[backtest] สัญญาณวันสุดท้าย ' + dates[-1] + ': ' + ' '.join(sorted(cols[j] for j in np.flatnonzero(SIG[n - 1]))))
     SC.log('[backtest] ผ่านประตูหุ้นวันสุดท้าย: ' + str(int(g2.iloc[-1].sum())))
-    return {'spy': spy, 'dates': dates, 'cols': cols, 'O': O.values, 'L': L.values, 'C': C.values, 'A': ATR.values, 'SIG': SIG,
+    bil = {b[0]: b[4] for b in D.get('BIL', [])}
+    bil_ret, prev = [0.0] * len(dates), None
+    for i, d in enumerate(dates):
+        c = bil.get(d)
+        if c is not None and prev is not None:
+            bil_ret[i] = c / prev - 1
+        if c is not None:
+            prev = c
+    return {'bil_ret': bil_ret, 'g2': g2.values, 'HI252': (C > H.rolling(252).max().shift(1)).values, 'ATRP': (2 * ATR <= 0.10 * C).values,
+            'spy': spy, 'dates': dates, 'cols': cols, 'O': O.values, 'L': L.values, 'C': C.values, 'A': ATR.values, 'SIG': SIG,
             'RS': RS, 'VOLX': VOLX, 'gate': gate, 'sector': [SC.SEC_TH.get(uni[s][1], uni[s][1]) for s in cols], 'n': n,
             'i0': next(i for i, d in enumerate(dates) if d >= TEST_FROM), 'name': {s: uni[s][0] for s in cols}}
 
 
-def stock_test(P, vol_min=None):  # vol_min: ต้องมีปริมาณซื้อขายวันทะลุอย่างน้อยกี่เท่าของค่าเฉลี่ย (None = ไม่ใช้)
+def stock_test(P, vol_min=None, **o):
+    """vol_min: ต้องมีปริมาณซื้อขายวันทะลุอย่างน้อยกี่เท่าของค่าเฉลี่ย (None = ไม่ใช้)
+    o (ใช้ทดลองแบบอื่น ค่าเริ่มต้นคือกฎของระบบ): risk, risk_dd, k_open, k_closed, stop_atr, heat, max_pos, max_sec, cap,
+    sig (ตารางสัญญาณแทน), use_gate, cash_yield (เงินสดได้ผลตอบแทนแบบ BIL), i_from, i_to"""
     import numpy as np
-    spy, dates, cols, gate, sector, n, i0 = P['spy'], P['dates'], P['cols'], P['gate'], P['sector'], P['n'], P['i0']
+    spy, dates, cols, gate, sector, n = P['spy'], P['dates'], P['cols'], P['gate'], P['sector'], P['n']
+    i0 = o.get('i_from', P['i0']); n_end = o.get('i_to', n)
     Ov, Lv, Cv, Av, RS = P['O'], P['L'], P['C'], P['A'], P['RS']
-    SIG = P['SIG'] if vol_min is None else (P['SIG'] & (np.nan_to_num(P['VOLX'], nan=0.0) >= vol_min))
+    base_sig = o['sig'] if o.get('sig') is not None else P['SIG']
+    SIG = base_sig if vol_min is None else (base_sig & (np.nan_to_num(P['VOLX'], nan=0.0) >= vol_min))
+    RISK, RISK_DD = o.get('risk', 0.5), o.get('risk_dd', o.get('risk', 0.5) / 2)
+    K_OPEN, K_CLOSED, STOP_ATR = o.get('k_open', 4), o.get('k_closed', 2), o.get('stop_atr', 2)
+    HEAT, MAX_POS, MAX_SEC, CAP = o.get('heat', 0.06), o.get('max_pos', 12), o.get('max_sec', 3), o.get('cap', 0.2)
+    USE_GATE = o.get('use_gate', True)
+    BILR = P.get('bil_ret') if o.get('cash_yield') else None
     cash, pos, pending, trades = START_EQ, {}, [], []
     peak = START_EQ
     pause_until, paused = -1, False   # หยุดเปิดสถานะใหม่ 5 วันทำการ เมื่อพอร์ตลงเกิน 20% (ครั้งเดียวต่อรอบที่ลงลึก)
     eq_d, eq_v, invested = [], [], []
     nan = math.isnan
-    for i in range(i0, n):
+    for i in range(i0, n_end):
+        if BILR is not None and i > i0:
+            cash *= 1 + BILR[i]   # เงินสดที่พักไว้ได้ดอกเบี้ยเหมือนถือกองทุนพันธบัตรระยะสั้น
         # 1) คำสั่งซื้อจากเมื่อวาน
         for od in pending:
             j = od['j']; lo, op = Lv[i, j], Ov[i, j]
@@ -122,7 +143,7 @@ def stock_test(P, vol_min=None):  # vol_min: ต้องมีปริมา�
             if sh * px < 1:
                 continue
             cash -= sh * px
-            init = px - 2 * od['atr']
+            init = px - STOP_ATR * od['atr']
             pos[j] = {'j': j, 'sh': sh, 'entry': px, 'init': init, 'stop': init, 'ext': None, 'ei': i, 'last': px,
                       'sec': sector[j], 'date': dates[i]}
         pending = []
@@ -152,7 +173,7 @@ def stock_test(P, vol_min=None):  # vol_min: ต้องมีปริมา�
             p['last'] = c
             if nan(a):
                 continue
-            k = 4 if gate[i] else 2
+            k = K_OPEN if gate[i] else K_CLOSED
             p['ext'] = c if p['ext'] is None else max(p['ext'], c)
             p['stop'] = max(p['stop'], p['ext'] - k * a)
         # 3) มูลค่าพอร์ตตามราคาปิด
@@ -166,28 +187,28 @@ def stock_test(P, vol_min=None):  # vol_min: ต้องมีปริมา�
             paused, pause_until = True, i + 5
         elif dd > -0.20:
             paused = False
-        if i < n - 1 and gate[i] and i >= pause_until:
-            risk = 0.5 if dd >= -0.10 else 0.25
+        if i < n_end - 1 and (gate[i] or not USE_GATE) and i >= pause_until:
+            risk = RISK if dd >= -0.10 else RISK_DD
             heat = sum((p['entry'] - p['stop']) * p['sh'] for p in pos.values() if p['stop'] < p['entry'])
             open_n = len(pos)
             secn = Counter(p['sec'] for p in pos.values())
             cand = [j for j in np.flatnonzero(SIG[i]) if j not in pos]
             cand.sort(key=lambda j: -(RS[i, j] if not nan(RS[i, j]) else 0))
             for j in cand:
-                if open_n >= 12:
+                if open_n >= MAX_POS:
                     break
-                if secn[sector[j]] >= 3:
+                if secn[sector[j]] >= MAX_SEC:
                     continue
                 a, c = Av[i, j], Cv[i, j]
-                lim, sd = c + 0.5 * a, 2 * a
-                amt = min(eq * risk / 100 * lim / sd, 0.2 * eq)
+                lim, sd = c + 0.5 * a, STOP_ATR * a
+                amt = min(eq * risk / 100 * lim / sd, CAP * eq)
                 rk = amt / lim * sd
-                if heat + rk > 0.06 * eq:
+                if heat + rk > HEAT * eq:
                     continue
                 pending.append({'j': j, 'limit': lim, 'atr': a, 'amt': amt})
                 heat += rk; open_n += 1; secn[sector[j]] += 1
     # ราคาปิดของ SPY ช่วงเดียวกัน ปรับให้เริ่มที่เงินต้นเท่ากัน
-    spy_v = [START_EQ * spy[i][4] / spy[i0][4] for i in range(i0, n)]
+    spy_v = [START_EQ * spy[i][4] / spy[i0][4] for i in range(i0, n_end)]
     return eq_d, eq_v, spy_v, invested, trades, len(pos), len(cols)
 
 
