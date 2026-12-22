@@ -7,10 +7,12 @@
   python3 coach.py check P          รอบเย็น: คืนนี้ต้องตรวจซ้ำไหม
   python3 coach.py run P morning    คำนวณเชือก มูลค่าพอร์ต และคำสั่งคืนนี้ แล้วพิมพ์ข้อเท็จจริงให้ Claude เขียนบทเรียน
   python3 coach.py run P evening    คำนวณซ้ำด้วยข้อมูลที่ครบกว่า แล้วบอกว่าคำสั่งเปลี่ยนไหม
+  python3 coach.py pack URL_TF [URL_HIST]   หลังอัปโหลดสองไฟล์: เขียน ds_tf.json ds_hist.json และตรวจ lesson.json ถ้ามี
 P คือไฟล์ข้อมูลพอร์ตของผู้ใช้ที่ได้จาก db_list แบบ as_file"""
 import datetime as dt
 import json
 import math
+import re
 import subprocess
 import sys
 import time
@@ -100,7 +102,7 @@ def _gh(*a):
     return p.stdout
 
 
-def fetch(force=False, wait=540):
+def fetch(force=False, wait=450):
     """พิมพ์ READY เมื่อได้ไฟล์แล้ว WAIT เมื่องานบน GitHub ยังไม่เสร็จ (เรียกคำสั่งเดิมซ้ำ) หรือ FAILED"""
     t0 = time.time(); memo = Path('fetch.json'); st = json.loads(memo.read_text()) if memo.exists() else {}
     need = R.last_session(dt.datetime.now(dt.timezone.utc)).isoformat()
@@ -495,6 +497,69 @@ def check(path):
     print('GO')
 
 
+KINDS = {'signal', 'skip', 'position', 'market', 'etf'}
+
+
+def numbers_in(x, out):          # ตัวเลขทุกตัวในข้อเท็จจริง ทุกรูปแบบที่เขียนได้ (ปัดทศนิยม และเป็นเปอร์เซ็นต์)
+    if isinstance(x, dict):
+        for v in x.values():
+            numbers_in(v, out)
+    elif isinstance(x, list):
+        for v in x:
+            numbers_in(v, out)
+    elif isinstance(x, str):
+        out.update(float(m.replace(',', '')) for m in re.findall(r'\d[\d,]*(?:\.\d+)?', x))
+    elif isinstance(x, (int, float)) and not isinstance(x, bool):
+        for v in (abs(x), abs(x) * 100):
+            out.update(round(v, n) for n in (0, 1, 2, 3, 4))
+
+
+def check_lesson(l, facts, syms):
+    """ตรวจบทเรียนก่อนบันทึก คืนรายการปัญหา (ว่าง = ผ่าน)"""
+    bad = []
+    if l.get('date') != facts['date']:
+        bad.append(f"date ต้องเป็น {facts['date']}")
+    if not str(l.get('title') or '').strip() or not str(l.get('intro') or '').strip():
+        bad.append('title และ intro ต้องไม่ว่าง')
+    items = l.get('items')
+    if not isinstance(items, list) or len(items) > 10:
+        return bad + ['items ต้องเป็นรายการไม่เกิน 10 ข้อ']
+    for i, x in enumerate(items):
+        if not isinstance(x, dict) or x.get('kind') not in KINDS or not str(x.get('text') or '').strip():
+            bad.append(f'items[{i}] ต้องมี kind ({" ".join(sorted(KINDS))}) และ text')
+        elif x.get('sym') and x['sym'] not in syms:
+            bad.append(f"items[{i}] ไม่รู้จักชื่อย่อ {x['sym']}")
+    text = '\n'.join([str(l.get(k) or '') for k in ('title', 'intro', 'outro')] + [str(x.get('text')) for x in items if isinstance(x, dict)])
+    if len(text) > 4000:
+        bad.append(f'ยาว {len(text)} ตัวอักษร ต้องไม่เกิน 4000')
+    known = {.5, 1.2}; numbers_in(facts, known)                       # ตัวเลขทศนิยมทุกตัวต้องมีอยู่ในข้อเท็จจริง
+    odd = [m for m in re.findall(r'\d[\d,]*\.\d+', text) if not any(abs(float(m.replace(',', '')) - k) < 1e-9 for k in known)]
+    if odd:
+        bad.append('ตัวเลขเหล่านี้ไม่มีใน facts.json: ' + ' '.join(dict.fromkeys(odd)))
+    return bad
+
+
+def pack(tf_url, hist_url=''):
+    now = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'); dump = lambda n, x: Path(n).write_text(json.dumps(x, ensure_ascii=False), encoding='utf-8')
+    for url, name, out in ((tf_url, 'tf.json', 'ds_tf.json'), (hist_url, 'hist.json', 'ds_hist.json')):
+        Path(out).unlink(missing_ok=True)
+        if url:
+            if not re.fullmatch(r'/_blob/[0-9a-f]{32}', url):
+                print('BAD url', url); return
+            dump(out, {'source': {'kind': 'file', 'url': url, 'name': name, 'format': 'json'}, 'updated': {'at': now, 'by': 'Claude'}})
+    if Path('lesson.json').exists():
+        try:
+            l = json.loads(Path('lesson.json').read_text(encoding='utf-8'))
+        except ValueError as e:
+            print('BAD lesson.json ไม่ใช่ JSON:', e); return
+        facts = json.loads(Path('facts.json').read_text(encoding='utf-8')); syms = set(json.loads(Path('tf.json').read_text(encoding='utf-8'))['track']['data'])
+        bad = check_lesson(l, facts, syms)
+        if bad:
+            print('BAD lesson.json: ' + ' | '.join(bad)); return
+        dump('lesson.json', dict(l, made_at=now))
+    print('PACKED', now)
+
+
 if __name__ == '__main__':
     a = sys.argv[1:]
     if a[:1] == ['fetch']:
@@ -503,5 +568,7 @@ if __name__ == '__main__':
         check(a[1])
     elif a[:1] == ['run'] and len(a) == 3 and a[2] in ('morning', 'evening'):
         run(a[1], a[2])
+    elif a[:1] == ['pack'] and len(a) in (2, 3):
+        pack(*a[1:])
     else:
         raise SystemExit(__doc__)

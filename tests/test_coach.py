@@ -155,3 +155,15 @@ def test_evening_check_skips_quiet_nights(tmp_path, monkeypatch, capsys):
     assert ask({'v': 2, 'market': {'gate': False}, 'orders': '[]'}) == 'SKIP' and ask({'v': 2, 'market': {'gate': True}, 'orders': '[]', 'vol_wait': '[]'}) == 'SKIP'
     assert ask({'v': 2, 'market': {'gate': True}, 'orders': '[]', 'vol_wait': '["A"]'}) == 'GO' and ask({'v': 2, 'market': {'gate': False}, 'orders': [{'k': 'sell'}]}) == 'GO'
     assert ask({'v': 2, 'for': '2026-12-21', 'market': {'gate': False}, 'orders': '[]'}) == 'GO' and ask({'v': None}) == 'GO'     # รอบเช้าไม่ได้ทำงาน
+
+
+def test_pack_checks_the_lesson_before_saving(tmp_path, monkeypatch, capsys):
+    t = tf({'S0': [40.0]}, sig=[('S0', 'x', 1, True)]); f, c, _ = go(tmp_path, monkeypatch, capsys, t, tf={'cash': 3000})
+    (tmp_path / 'facts.json').write_text(json.dumps(f), encoding='utf-8'); u = '/_blob/' + 'a' * 32
+    ok = {'date': f['date'], 'title': 'มีสัญญาณหนึ่งตัว', 'intro': 'SPY ปิดที่ 400 เหนือเส้น 200 วัน 2.00%', 'items': [{'sym': 'S0', 'kind': 'signal', 'text': 'ซื้อ $150 ลิมิต $41.00 ปริมาณ 1.2 เท่า จุดขายแรก $37.00'}], 'outro': ''}
+
+    def ask(l, *a):
+        (tmp_path / 'lesson.json').write_text(json.dumps(l), encoding='utf-8'); C.pack(*(a or (u, u))); return capsys.readouterr().out
+    assert ask(ok).startswith('PACKED') and json.loads((tmp_path / 'ds_hist.json').read_text())['source']['name'] == 'hist.json' and json.loads((tmp_path / 'lesson.json').read_text())['made_at'].endswith('Z')
+    assert '41.37' in ask(dict(ok, intro='ลิมิต 41.37')) and 'ZZZ' in ask(dict(ok, items=[{'sym': 'ZZZ', 'kind': 'skip', 'text': 'x'}])) and 'kind' in ask(dict(ok, items=[{'sym': '', 'kind': 'short', 'text': 'x'}]))
+    assert 'date' in ask(dict(ok, date='2026-01-01')) and ask(ok, 'https://x').startswith('BAD url') and ask(ok, u).startswith('PACKED') and not (tmp_path / 'ds_hist.json').exists()
