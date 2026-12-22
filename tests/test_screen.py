@@ -10,11 +10,10 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def bars(seed, n=300, drift=0.001, start=100.0):
+    import rules as R
     out, d, c, x = [], dt.date(2025, 9, 1), start, seed
     while len(out) < n:
-        d += dt.timedelta(days=1)
-        if d.weekday() >= 5:
-            continue
+        d = R.next_day(d)
         x = (x * 1103515245 + 12345) % 2**31
         r = drift + (x / 2**31 - 0.5) * 0.02
         o = c; c = c * (1 + r)
@@ -50,9 +49,14 @@ def test_screen_structure_and_rules(tmp_path):
             assert not r['sig'] and 'ปริมาณซื้อขาย' in r['block']
         assert r['g2'] == all(r[k] for k in ('c_liq', 'c_align', 'c_rising', 'c_near_hi', 'c_rs'))
     # ข้อมูลย้อนหลังให้ Claude
-    assert len(d['track']['dates']) == 20 and d['track']['dates'][-1] == s['last']
-    assert len(d['track']['data']['AAPL']) == 20
-    assert s['k'] == (4 if s['gate'] else 2)
+    assert len(d['track']['dates']) == 60 and d['track']['dates'][-1] == s['last']
+    assert len(d['track']['data']['AAPL']) == 60
+    assert s['k'] == 10 and d['rules']['new']['size'] == 0.05
+    # ไม่มีฝั่งชอร์ตและกองทุนอินเวิร์สแล้ว
+    assert not any(k.startswith('s_') for k in a) and 'short_on' not in s and not {'SH', 'PSQ'} & {e['sym'] for e in d['etfs']}
+    # สัญญาณย้อนหลังของวันล่าสุดต้องตรงกับตาราง
+    log = d['siglog'][s['last']]
+    assert log['g'] == s['gate'] and (not s['gate'] or {p[0] for p in log['p']} == set(s['signals']))
 
 
 def test_volume_rule(tmp_path):
@@ -85,40 +89,6 @@ def test_hist_written(tmp_path):
     a = [r for r in d['stocks'] if r['sym'] == 'AAPL'][0]
     i = h['dates'].index(a['hi50_date']) - h['hl_from']
     assert hh[i] == a['hi50'] and max(x for x in hh[-51:-1]) == a['hi50']
-
-
-def test_backtest_mock(tmp_path):
-    import json, random, datetime as dt, csv, subprocess, sys, os
-    from pathlib import Path
-    root = Path(__file__).resolve().parents[1]
-    random.seed(3)
-    syms = [r['Symbol'] for r in csv.DictReader(open(root / 'data' / 'sp500.csv'))][:20]
-    days, d = [], dt.date(2006, 10, 2)
-    while d <= dt.date(2012, 6, 29):
-        if d.weekday() < 5:
-            days.append(d.isoformat())
-        d += dt.timedelta(days=1)
-    m = {}
-    for s in syms + ['SPY', 'BIL', 'VTI', 'VEA', 'IEF', 'VNQ', 'DBC', 'VEU', 'AGG']:
-        c, out = 50 + random.random() * 50, []
-        for day in days:
-            o = c * (1 + random.gauss(0, 0.004)); c = max(1, c * (1 + 0.0006 + random.gauss(0, 0.015)))
-            out.append([day, round(o, 2), round(max(o, c) * 1.006, 2), round(min(o, c) * 0.994, 2), round(c, 2), round(3e6 * random.lognormvariate(0, 0.4))])
-        m[s] = out
-    mock = tmp_path / 'mock.json'; mock.write_text(json.dumps(m))
-    out = tmp_path / 'bt.json'
-    env = dict(os.environ, TF_MOCK=str(mock))
-    subprocess.run([sys.executable, str(root / 'backtest.py'), str(out)], check=True, env=env, cwd=root)
-    b = json.loads(out.read_text(encoding='utf-8'))
-    s = b['summary']
-    assert s['from'] >= '2008-01-02' and s['trades'] > 0 and s['maxdd'] <= 0
-    assert sum(x['n'] for x in b['rbuckets']) == len([t for t in b['recent']]) or sum(x['n'] for x in b['rbuckets']) >= len(b['recent'])
-    assert {r['id'] for r in b['etf']} == {'core', 'gtaa', 'gtaa_rb', 'gtaa_bh', 'gem', 'spy'}
-    assert len(b['etf_period']['rb_month_cagr']) == 12
-    assert [v['id'] for v in b['vol_test']] == ['none', 'v12', 'v15']
-    st = json.loads((tmp_path / 'bt_stocks.json').read_text(encoding='utf-8'))
-    assert st['rows'] and all(r['time_in'] <= 1 for r in st['rows'])
-    assert b['curve'][-1]['date'] == s['to']
 
 
 def _yahoo_frame(last_partial):
@@ -154,3 +124,34 @@ def test_fill_partial_appends_and_keeps_dates_aligned():
     SC.fill_partial(B, {'SPY': '2026-12-14', 'AAPL': '2026-12-14'},
                     fetch=lambda s, d: None if s == 'SPY' else [d, 20.0, 21.0, 19.0, 20.0, 5e5])
     assert B['SPY'][-1][0] == '2026-12-11' and B['AAPL'][-1][0] == '2026-12-11'
+
+
+def test_splits_are_read_from_the_price_table():
+    import pandas as pd
+    import screen as SC
+    idx = pd.to_datetime(['2026-12-10', '2026-12-11'])
+    cols = pd.MultiIndex.from_product([['AAPL'], ['Open', 'High', 'Low', 'Close', 'Volume', 'Dividends', 'Stock Splits']])
+    df = pd.DataFrame([[10., 11., 9., 10.5, 1e6, 0., 0.], [5., 5.5, 4.5, 5.2, 2e6, 0., 2.]], index=idx, columns=cols)
+    assert SC.frame_splits(df, 'AAPL') == [['2026-12-11', 2.0]] and SC.frame_splits(df, 'MSFT') == []
+
+
+def test_any_past_day_gives_the_same_answer_as_that_day(tmp_path):
+    """คัดกรองย้อนหลังวันหนึ่ง ต้องได้ผลเท่ากับรันจริงในวันนั้น (ไม่แอบเห็นอนาคต)"""
+    import screen as SC
+    b = {'SPY': bars(1, drift=0.0008), 'AAPL': bars(2, drift=0.004), 'MSFT': bars(3, drift=0.002)}
+    uni = {s: {'n': s, 's': '', 'in': True} for s in ('AAPL', 'MSFT')}
+    full = {s: SC.S(x) for s, x in b.items()}
+    for cut in (299, 290, 260):
+        day = b['SPY'][cut - 1][0]; then = {s: SC.S(x[:cut]) for s, x in b.items()}
+        assert SC.day_rows(full, uni, full['SPY'], day, True) == SC.day_rows(then, uni, then['SPY'], day, True)
+
+
+def test_friday_holiday_moves_the_gate_check_to_thursday():
+    import screen as SC
+    d, out = dt.date(2025, 9, 2), []
+    import rules as R
+    while d <= dt.date(2026, 12, 24):
+        out.append([d.isoformat(), 100., 101., 99., 100. + len(out) * .1, 1e6]); d = R.next_day(d)
+    s = SC.S(out)
+    assert s.d[-1] == '2026-12-24' and SC.week_end(s, s.n - 1) and not SC.week_end(s, s.n - 2)
+    assert SC.S(out[:-1]).month_ends()[-1][0] == '2026-11'

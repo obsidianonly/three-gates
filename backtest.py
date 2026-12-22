@@ -1,38 +1,32 @@
 #!/usr/bin/env python3
-# backtest.py : ทดสอบย้อนหลังระบบ "สามประตู สองเกราะ หนึ่งเชือก" ด้วยราคารายวันจาก Yahoo Finance (yfinance)
-# วิธีรัน: python backtest.py data/backtest.json      ทดสอบด้วยข้อมูลจำลอง: TF_MOCK=mock.json python backtest.py out.json
-#
-# กติกาที่จำลอง (ฝั่งซื้อเท่านั้น):
-#   ประตู 1  SPY ปิดวันสุดท้ายของสัปดาห์เหนือเส้น 200 วัน จึงเปิดสถานะใหม่ได้
-#   ประตู 2  ราคา >= $10 ซื้อขายเฉลี่ย 50 วัน >= $20 ล้าน ราคา > SMA50 > SMA200 SMA200 สูงกว่า 20 วันก่อน
-#            ราคาปิด >= 75% ของจุดสูงสุดรอบปี และผลตอบแทน 6 เดือนชนะ SPY
-#   ประตู 3  ราคาปิดทะลุราคาสูงสุดระหว่างวันของ 50 วันก่อนหน้า ปริมาณซื้อขายวันนั้นอย่างน้อย 1.2 เท่าของค่าเฉลี่ย 50 วัน
-#            และสองเท่า ATR ไม่เกิน 10% ของราคา
-#   เข้า     วันถัดไป คำสั่งลิมิตที่ราคาปิดบวกครึ่ง ATR ได้หุ้นเมื่อราคาต่ำสุดของวันแตะลิมิต (ถ้าเปิดต่ำกว่า ได้ที่ราคาเปิด)
-#   เกราะ    จุดตัดขาดทุนเริ่มต้นสองเท่า ATR ใต้ราคาที่ได้ เงินซื้อ = เงินที่ยอมเสีย / ระยะตัดขาดทุนเป็นสัดส่วนของราคา
-#            ความเสี่ยง 0.5% ต่อไม้ (0.25% เมื่อพอร์ตต่ำกว่าจุดสูงสุดเกิน 10%) พอร์ตต่ำกว่าจุดสูงสุดเกิน 20% หยุดเปิดใหม่หนึ่งสัปดาห์
-#            ไม่เกิน 20% ของพอร์ตต่อตัว ความเสี่ยงรวมไม่เกิน 6% ถือไม่เกิน 12 ตัว กลุ่มเดียวกันไม่เกิน 3 ตัว เรียงตาม RS
-#   เชือก    ราคาปิดสูงสุดนับตั้งแต่ซื้อ ลบ 4 ATR เมื่อประตูเปิด หรือ 2 ATR เมื่อปิด เลื่อนขึ้นอย่างเดียว
-#            ขายเมื่อราคาต่ำสุดของวันแตะเชือก (ถ้าเปิดต่ำกว่า ขายที่ราคาเปิด)
-# ข้อจำกัด: ใช้รายชื่อหุ้นปัจจุบัน (หุ้นที่ถูกถอดออกจากดัชนีหรือล้มหายไปไม่อยู่ในการทดสอบ ผลจึงดีกว่าความจริง)
-#           ไม่มีตัวกรองวันประกาศงบ ไม่คิดดอกเบี้ยเงินสด คิดค่าเสียเปรียบราคา 0.05% ต่อขา ไม่รวมฝั่งชอร์ตและกองทุนอินเวิร์ส
+"""backtest.py : ทดสอบย้อนหลังระบบสามประตู ด้วยรายชื่อ S&P 500 จริงของแต่ละวัน (รวมหุ้นที่ถูกถอดออกหรือล้มหายไปแล้ว)
+
+วิธีรัน: python backtest.py data/backtest.json     เร็วขึ้นโดยลดจำนวนรอบสุ่ม: SEEDS=4 python backtest.py out.json
+กฎอยู่ใน rules.py ลำดับเหตุการณ์ของแต่ละวันอยู่ใน engine.py ข้อมูลอยู่ใน pit.py
+หักค่าธรรมเนียม 0.10% บวก VAT และค่าเสียเปรียบราคา 0.05% ทุกครั้งที่ซื้อและขาย เงินว่างได้ดอกเบี้ยพันธบัตรระยะสั้น
+ช่วงผลลัพธ์ (range) มาจากการสุ่มข้ามสัญญาณ 15% หลายรอบ เพื่อดูว่าผลขึ้นกับโชคของการได้หุ้นบางตัวแค่ไหน"""
 import datetime as dt
 import json
 import math
+import os
+import random
+import statistics as stt
 import sys
-from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
+import rules as R
 import screen as SC
+from engine import Book
 
 ROOT = Path(__file__).resolve().parent
-OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'data' / 'backtest.json'
-STK = OUT.with_name('bt_stocks.json')   # ผลย้อนหลังของหุ้นแต่ละตัว
-DL_START = '2006-10-01'
-TEST_FROM = '2008-01-02'
-START_EQ = 10000.0
-SLIP = 0.0005
-ETF_SYMS = ['SPY', 'BIL', 'VTI', 'VEA', 'IEF', 'VNQ', 'DBC', 'VEU', 'AGG']
+OUT = Path(sys.argv[1]) if len(sys.argv) > 1 and __name__ == '__main__' else ROOT / 'data' / 'backtest.json'
+FROM = '2008-01-02'
+START = 10000.0
+SEEDS = int(os.environ.get('SEEDS', '40'))
+SKIP = 0.15
+ETF_SYMS = ['SPY', 'BIL', 'VTI', 'VEA', 'IEF', 'VNQ', 'DBC', 'VEU', 'AGG', 'GLD']
+P = None        # ตารางราคาและสัญญาณ สร้างครั้งเดียวแล้วให้ทุกโปรเซสใช้ร่วมกัน
 
 
 def fnum(x, n=4):
@@ -45,410 +39,301 @@ def cal(a, b):  # จำนวนวันตามปฏิทิน
     return (dt.date.fromisoformat(b) - dt.date.fromisoformat(a)).days
 
 
-def max_dd(vals, dates):
-    peak, pk_d, worst, w = vals[0], dates[0], 0.0, (dates[0], dates[0])
-    for v, d in zip(vals, dates):
-        if v > peak:
-            peak, pk_d = v, d
-        dd = v / peak - 1
-        if dd < worst:
-            worst, w = dd, (pk_d, d)
+def run(P, rules, day0=FROM, seed=None, vol=R.GATE['vol_min'], gate=None, plan=None, legs=None, cost=None, cash=True):
+    """จำลองหนึ่งรอบ คืน (วันที่, มูลค่า, สัดส่วนที่ลงทุน, ไม้ที่ปิด, Book)"""
+    S = P.sigs(vol); G = gate or P.gate; rng = random.Random(seed) if seed is not None else None
+    b = Book(rules, START, cost=cost, plan=plan); i0 = P.at(day0); d, v, inv = [], [], []
+    for i in range(i0, P.n):
+        sg = S[i] if G[i] else []
+        if rng and sg:
+            sg = [x for x in sg if rng.random() >= SKIP]
+        b.step(P.dates[i], P.bar(i), sg, G[i], P.yld[i] if cash and i > i0 else 0.0, legs[i] if legs else None, last_day=i == P.n - 1)
+        d.append(P.dates[i]); v.append(b.eq); inv.append(1 - b.cash / b.eq)
+    return d, v, inv, b.trades, b
+
+
+def max_dd(v, d):
+    pk, pd_, worst, w = v[0], d[0], 0.0, (d[0], d[0])
+    for x, y in zip(v, d):
+        if x > pk:
+            pk, pd_ = x, y
+        if x / pk - 1 < worst:
+            worst, w = x / pk - 1, (pd_, y)
     return worst, w
 
 
-def yearly(vals, dates, base0=None):  # base0 = มูลค่าก่อนจุดแรก (ถ้ามี) ให้ปีแรกนับครบ
-    out, prev = {}, base0
-    for i, d in enumerate(dates):
-        if i == len(dates) - 1 or dates[i + 1][:4] != d[:4]:
-            base = prev if prev is not None else vals[0]
-            out[d[:4]] = vals[i] / base - 1
-            prev = vals[i]
+def cagr(v, d):
+    return (v[-1] / v[0]) ** (365.25 / max(cal(d[0], d[-1]), 1)) - 1
+
+
+def yearly(v, d):
+    out, prev = {}, v[0]
+    for i, x in enumerate(d):
+        if i == len(d) - 1 or d[i + 1][:4] != x[:4]:
+            out[x[:4]] = v[i] / prev - 1; prev = v[i]
     return out
 
 
-def prep(D, uni):  # เตรียมตารางราคาและสัญญาณของหุ้นทุกตัวครั้งเดียว ใช้ร่วมกันทุกการทดสอบ
-    import numpy as np
-    import pandas as pd
-    spy = D['SPY']
-    dates = [b[0] for b in spy]
-    idx = pd.Index(dates)
-    cols = [s for s in uni if s in D and len(D[s]) > 260]
-    F = {}
-    for k, name in enumerate(('O', 'H', 'L', 'C', 'V'), start=1):
-        F[name] = pd.DataFrame({s: pd.Series([b[k] for b in D[s]], index=[b[0] for b in D[s]]) for s in cols}).reindex(idx)
-    O, H, L, C, V = (F[k] for k in ('O', 'H', 'L', 'C', 'V'))
-    pc = C.shift(1)
-    tr = np.maximum(H - L, np.maximum((H - pc).abs(), (L - pc).abs()))
-    ATR = tr.rolling(20).mean()
-    SMA50, SMA200 = C.rolling(50).mean(), C.rolling(200).mean()
-    SMA200p = SMA200.shift(20)
-    HI50 = H.rolling(50).max().shift(1)
-    HI52 = H.rolling(252, min_periods=1).max()
-    RET6 = C / C.shift(126) - 1
-    ADV = (C * V).rolling(50, min_periods=1).mean()
-    spyC = pd.Series([b[4] for b in spy], index=idx)
-    spyR6 = spyC / spyC.shift(126) - 1
-    g2 = (C >= 10) & (ADV >= 20e6) & (C > SMA50) & (SMA50 > SMA200) & (SMA200 > SMA200p) & (C >= 0.75 * HI52) & RET6.gt(spyR6, axis=0)
-    SIG = (g2 & (C > HI50) & (2 * ATR <= 0.10 * C)).values
-    RS = RET6.rank(axis=1, pct=True).values
-    VOLX = (V / V.shift(1).rolling(50).mean()).values   # ปริมาณซื้อขายวันนี้ เทียบค่าเฉลี่ย 50 วันก่อนหน้า (เหมือน volx ใน screen.py)
-    gate = SC.gate_series(SC.S(spy))
-    n = len(dates)
-    SC.log('[backtest] สัญญาณวันสุดท้าย ' + dates[-1] + ': ' + ' '.join(sorted(cols[j] for j in np.flatnonzero(SIG[n - 1]))))
-    SC.log('[backtest] ผ่านประตูหุ้นวันสุดท้าย: ' + str(int(g2.iloc[-1].sum())))
-    bil = {b[0]: b[4] for b in D.get('BIL', [])}
-    bil_ret, prev = [0.0] * len(dates), None
-    for i, d in enumerate(dates):
-        c = bil.get(d)
-        if c is not None and prev is not None:
-            bil_ret[i] = c / prev - 1
-        if c is not None:
-            prev = c
-    return {'bil_ret': bil_ret, 'g2': g2.values, 'HI252': (C > H.rolling(252).max().shift(1)).values, 'ATRP': (2 * ATR <= 0.10 * C).values,
-            'spy': spy, 'dates': dates, 'cols': cols, 'O': O.values, 'L': L.values, 'C': C.values, 'A': ATR.values, 'SIG': SIG,
-            'RS': RS, 'VOLX': VOLX, 'gate': gate, 'sector': [SC.SEC_TH.get(uni[s][1], uni[s][1]) for s in cols], 'n': n,
-            'i0': next(i for i, d in enumerate(dates) if d >= TEST_FROM), 'name': {s: uni[s][0] for s in cols}}
+def summary(d, v, inv, tr, book, spy):
+    mdd, (pk, tg) = max_dd(v, d); sdd, _ = max_dd(spy, d); yrs = cal(d[0], d[-1]) / 365.25
+    peak, pd_, uw = v[0], d[0], 0
+    for x, y in zip(v, d):
+        if x >= peak:
+            peak, pd_ = x, y
+        else:
+            uw = max(uw, cal(pd_, y))
+    rs = [t['r'] for t in tr if t['r'] is not None]; win = [r for r in rs if r > 0]; loss = [r for r in rs if r <= 0]
+    gp = sum(t['pnl'] for t in tr if t['pnl'] > 0); gl = -sum(t['pnl'] for t in tr if t['pnl'] < 0); run_ = best = 0
+    for t in tr:
+        run_ = run_ + 1 if t['pnl'] <= 0 else 0; best = max(best, run_)
+    k = d.index(pk); rec = next((y for x, y in zip(v[d.index(tg):], d[d.index(tg):]) if x >= v[k]), None)
+    c, s = cagr(v, d), cagr(spy, d)
+    hurt = min((t['pnl'] / t['eq0'] for t in tr if t.get('eq0')), default=None)
+    return {'from': d[0], 'to': d[-1], 'years': fnum(yrs, 1), 'start': START, 'end': fnum(v[-1], 0), 'cagr': fnum(c), 'total': fnum(v[-1] / v[0] - 1),
+            'maxdd': fnum(mdd), 'maxdd_peak': pk, 'maxdd_trough': tg, 'maxdd_recovered': rec, 'uw_days': uw, 'uw_months': fnum(uw / 30.44, 1),
+            'exposure': fnum(sum(inv) / len(inv)), 'spy_cagr': fnum(s), 'spy_maxdd': fnum(sdd), 'spy_end': fnum(spy[-1], 0),
+            'mar': fnum(c / -mdd, 2), 'spy_mar': fnum(s / -sdd, 2), 'trades': len(tr), 'trades_per_year': fnum(len(tr) / yrs, 1),
+            'win_rate': fnum(len(win) / len(rs)), 'avg_r': fnum(sum(rs) / len(rs), 2), 'avg_win_r': fnum(sum(win) / len(win), 2),
+            'avg_loss_r': fnum(sum(loss) / len(loss), 2), 'pf': fnum(gp / gl, 2), 'max_loss_streak': best,
+            'avg_days': fnum(sum(cal(t['entry'], t['exit']) for t in tr) / len(tr), 1), 'best_r': fnum(max(rs), 2), 'worst_r': fnum(min(rs), 2),
+            'worst_hit': fnum(hurt), 'open_end': len(book.pos), 'big_wins': sum(1 for r in rs if r >= 5),
+            'big_win_share': fnum(sum(t['pnl'] for t in tr if t['r'] is not None and t['r'] >= 5) / gp, 3)}
 
 
-def stock_test(P, vol_min=None, **o):
-    """vol_min: ต้องมีปริมาณซื้อขายวันทะลุอย่างน้อยกี่เท่าของค่าเฉลี่ย (None = ไม่ใช้)
-    o (ใช้ทดลองแบบอื่น ค่าเริ่มต้นคือกฎของระบบ): risk, risk_dd, k_open, k_closed, stop_atr, heat, max_pos, max_sec, cap,
-    sig (ตารางสัญญาณแทน), use_gate, cash_yield (เงินสดได้ผลตอบแทนแบบ BIL), i_from, i_to"""
-    import numpy as np
-    spy, dates, cols, gate, sector, n = P['spy'], P['dates'], P['cols'], P['gate'], P['sector'], P['n']
-    i0 = o.get('i_from', P['i0']); n_end = o.get('i_to', n)
-    Ov, Lv, Cv, Av, RS = P['O'], P['L'], P['C'], P['A'], P['RS']
-    base_sig = o['sig'] if o.get('sig') is not None else P['SIG']
-    SIG = base_sig if vol_min is None else (base_sig & (np.nan_to_num(P['VOLX'], nan=0.0) >= vol_min))
-    RISK, RISK_DD = o.get('risk', 0.5), o.get('risk_dd', o.get('risk', 0.5) / 2)
-    K_OPEN, K_CLOSED, STOP_ATR = o.get('k_open', 4), o.get('k_closed', 2), o.get('stop_atr', 2)
-    HEAT, MAX_POS, MAX_SEC, CAP = o.get('heat', 0.06), o.get('max_pos', 12), o.get('max_sec', 3), o.get('cap', 0.2)
-    USE_GATE = o.get('use_gate', True)
-    BILR = P.get('bil_ret') if o.get('cash_yield') else None
-    cash, pos, pending, trades = START_EQ, {}, [], []
-    peak = START_EQ
-    pause_until, paused = -1, False   # หยุดเปิดสถานะใหม่ 5 วันทำการ เมื่อพอร์ตลงเกิน 20% (ครั้งเดียวต่อรอบที่ลงลึก)
-    eq_d, eq_v, invested = [], [], []
-    nan = math.isnan
-    for i in range(i0, n_end):
-        if BILR is not None and i > i0:
-            cash *= 1 + BILR[i]   # เงินสดที่พักไว้ได้ดอกเบี้ยเหมือนถือกองทุนพันธบัตรระยะสั้น
-        # 1) คำสั่งซื้อจากเมื่อวาน
-        for od in pending:
-            j = od['j']; lo, op = Lv[i, j], Ov[i, j]
-            if nan(lo) or lo > od['limit']:
-                continue
-            px = (od['limit'] if nan(op) else min(op, od['limit'])) * (1 + SLIP)
-            sh = min(od['amt'], cash) / px
-            if sh * px < 1:
-                continue
-            cash -= sh * px
-            init = px - STOP_ATR * od['atr']
-            pos[j] = {'j': j, 'sh': sh, 'entry': px, 'init': init, 'stop': init, 'ext': None, 'ei': i, 'last': px,
-                      'sec': sector[j], 'date': dates[i]}
-        pending = []
-        # 2) ตรวจจุดตัดขาดทุน แล้วเลื่อนเชือกหลังราคาปิด
-        for j, p in list(pos.items()):
-            lo, op, c, a = Lv[i, j], Ov[i, j], Cv[i, j], Av[i, j]
-            if p['ei'] < i and not nan(lo) and lo <= p['stop']:
-                px = (p['stop'] if nan(op) else min(op, p['stop'])) * (1 - SLIP)
-                cash += p['sh'] * px
-                r0 = p['entry'] - p['init']
-                trades.append({'sym': cols[j], 'entry': p['date'], 'exit': dates[i], 'buy': fnum(p['entry'], 2), 'sell': fnum(px, 2),
-                               'r': fnum((px - p['entry']) / r0, 2) if r0 > 0 else None, 'pnl': fnum((px - p['entry']) * p['sh'], 2),
-                               'days': cal(p['date'], dates[i])})
-                del pos[j]
-                continue
-            if nan(c):
-                p['gap'] = p.get('gap', 0) + 1
-                if p['gap'] >= 10:  # ไม่มีราคามา 10 วันทำการ ปิดที่ราคาล่าสุด
-                    cash += p['sh'] * p['last'] * (1 - SLIP)
-                    r0 = p['entry'] - p['init']
-                    trades.append({'sym': cols[j], 'entry': p['date'], 'exit': dates[i], 'buy': fnum(p['entry'], 2),
-                                   'sell': fnum(p['last'], 2), 'r': fnum((p['last'] - p['entry']) / r0, 2) if r0 > 0 else None,
-                                   'pnl': fnum((p['last'] - p['entry']) * p['sh'], 2), 'days': cal(p['date'], dates[i])})
-                    del pos[j]
-                continue
-            p['gap'] = 0
-            p['last'] = c
-            if nan(a):
-                continue
-            k = K_OPEN if gate[i] else K_CLOSED
-            p['ext'] = c if p['ext'] is None else max(p['ext'], c)
-            p['stop'] = max(p['stop'], p['ext'] - k * a)
-        # 3) มูลค่าพอร์ตตามราคาปิด
-        held = sum(p['sh'] * p['last'] for p in pos.values())
-        eq = cash + held
-        peak = max(peak, eq)
-        dd = eq / peak - 1
-        eq_d.append(dates[i]); eq_v.append(eq); invested.append(held / eq if eq > 0 else 0)
-        # 4) สัญญาณวันนี้ ส่งคำสั่งซื้อพรุ่งนี้
-        if dd <= -0.20 and not paused:
-            paused, pause_until = True, i + 5
-        elif dd > -0.20:
-            paused = False
-        if i < n_end - 1 and (gate[i] or not USE_GATE) and i >= pause_until:
-            risk = RISK if dd >= -0.10 else RISK_DD
-            heat = sum((p['entry'] - p['stop']) * p['sh'] for p in pos.values() if p['stop'] < p['entry'])
-            open_n = len(pos)
-            secn = Counter(p['sec'] for p in pos.values())
-            cand = [j for j in np.flatnonzero(SIG[i]) if j not in pos]
-            cand.sort(key=lambda j: -(RS[i, j] if not nan(RS[i, j]) else 0))
-            for j in cand:
-                if open_n >= MAX_POS:
-                    break
-                if secn[sector[j]] >= MAX_SEC:
-                    continue
-                a, c = Av[i, j], Cv[i, j]
-                lim, sd = c + 0.5 * a, STOP_ATR * a
-                amt = min(eq * risk / 100 * lim / sd, CAP * eq)
-                rk = amt / lim * sd
-                if heat + rk > HEAT * eq:
-                    continue
-                pending.append({'j': j, 'limit': lim, 'atr': a, 'amt': amt})
-                heat += rk; open_n += 1; secn[sector[j]] += 1
-    # ราคาปิดของ SPY ช่วงเดียวกัน ปรับให้เริ่มที่เงินต้นเท่ากัน
-    spy_v = [START_EQ * spy[i][4] / spy[i0][4] for i in range(i0, n_end)]
-    return eq_d, eq_v, spy_v, invested, trades, len(pos), len(cols)
+# ---------- หลายรอบพร้อมกัน ----------
+
+VAR = {}        # {ชื่อ: (กฎ, ตัวเลือก)} ใช้ร่วมกันทุกโปรเซส
 
 
-def per_stock(P):
-    """ใช้กฎกับหุ้นทีละตัวแยกกัน ไม่มีข้อจำกัดของพอร์ต: ได้สัญญาณก็ซื้อด้วยเงินทั้งก้อนของตัวนั้น ขายตามเชือก แล้วรอสัญญาณใหม่
-    เทียบกับการซื้อแล้วถือหุ้นตัวเดียวกันตลอดช่วงเดียวกัน"""
-    dates, cols, gate, n, i0 = P['dates'], P['cols'], P['gate'], P['n'], P['i0']
-    Ov, Lv, Cv, Av, SIG = P['O'], P['L'], P['C'], P['A'], P['SIG']
-    nan = math.isnan
-    rows = []
-    for j, sym in enumerate(cols):
-        first = next((i for i in range(i0, n) if not nan(Cv[i, j])), None)
-        if first is None or n - first < 60:
+def one(a):
+    vid, seed, day0 = a; rules, o = VAR[vid]
+    d, v, inv, tr, b = run(P, rules, day0, seed, **o)
+    n = cal(d[0], d[-1]) / 365.25
+    return vid, day0, cagr(v, d), max_dd(v, d)[0], len(tr) / n, sum(inv) / len(inv)
+
+
+def many(ids, day0=FROM):
+    jobs = [(k, s, day0) for k in ids for s in range(SEEDS)]
+    with ProcessPoolExecutor(os.cpu_count()) as ex:
+        res = list(ex.map(one, jobs, chunksize=max(1, SEEDS // 8)))
+    out = {}
+    for k in ids:
+        x = [r for r in res if r[0] == k]; c = sorted(r[2] for r in x); q = lambda p: c[min(len(c) - 1, int(round(p * (len(c) - 1))))]
+        md = lambda j: stt.median(r[j] for r in x)
+        out[k] = {'cagr': fnum(md(2)), 'lo': fnum(q(.05)), 'hi': fnum(q(.95)), 'maxdd': fnum(md(3)), 'npy': fnum(md(4), 0), 'exposure': fnum(md(5))}
+    return out
+
+
+# ---------- หุ้นทีละตัว ----------
+
+def per_stock(P, uni, day0=FROM):
+    """ใช้กฎใหม่กับหุ้นทีละตัว ลงเงินเต็มทุกครั้งที่มีสัญญาณ เทียบกับซื้อแล้วถือ (สัญญาณนับเฉพาะวันที่หุ้นอยู่ในดัชนี)"""
+    r = R.NEW; fee, slip = R.COST['fee'], R.COST['slip']; i0 = P.at(day0); S = P.sigs(); rows = []
+    hit = {}
+    for i in range(i0, P.n):
+        if P.gate[i]:
+            for x in S[i]:
+                hit.setdefault(x['sym'], set()).add(i)
+    for s in uni:
+        c0 = s.replace('.', '-'); j = P.ix.get(c0)
+        if j is None:
             continue
-        pos = pend = None; trades = []
-        eq, peak, mdd, days_in, prev_c = 1.0, 1.0, 0.0, 0, None
-        bpk, bmdd = Cv[first, j], 0.0
-        for i in range(first, n):
-            c, lo, op, a = Cv[i, j], Lv[i, j], Ov[i, j], Av[i, j]
-            if not nan(c):
-                bpk = max(bpk, c); bmdd = min(bmdd, c / bpk - 1)
-            if pend is not None:
-                if not nan(lo) and lo <= pend[0]:
-                    px = (pend[0] if nan(op) else min(op, pend[0])) * (1 + SLIP)
-                    pos = {'entry': px, 'init': px - 2 * pend[1], 'stop': px - 2 * pend[1], 'ext': None, 'ei': i, 'date': dates[i], 'ref': px}
-                pend = None
-            if pos is not None:
-                ex = None
-                if pos['ei'] < i and not nan(lo) and lo <= pos['stop']:
-                    ex = (pos['stop'] if nan(op) else min(op, pos['stop'])) * (1 - SLIP)
-                elif nan(c):
-                    pos['gap'] = pos.get('gap', 0) + 1
-                    if pos['gap'] >= 10:
-                        ex = pos['ref'] * (1 - SLIP)
-                if ex is not None:
-                    eq *= ex / pos['ref']
-                    r0 = pos['entry'] - pos['init']
-                    trades.append([pos['date'], dates[i], round(pos['entry'], 2), round(ex, 2), round((ex - pos['entry']) / r0, 2) if r0 > 0 else None])
-                    pos = None
-                elif not nan(c):
-                    pos['gap'] = 0
-                    eq *= c / pos['ref']; pos['ref'] = c; days_in += 1
-                    if not nan(a):
-                        k = 4 if gate[i] else 2
-                        pos['ext'] = c if pos['ext'] is None else max(pos['ext'], c)
-                        pos['stop'] = max(pos['stop'], pos['ext'] - k * a)
-            peak = max(peak, eq); mdd = min(mdd, eq / peak - 1)
-            if pos is None and pend is None and i < n - 1 and gate[i] and SIG[i, j]:
-                pend = (c + 0.5 * a, a)
-        last = next(i for i in range(n - 1, first - 1, -1) if not nan(Cv[i, j]))
-        yrs = max(cal(dates[first], dates[last]) / 365.25, 0.25)
-        bh = Cv[last, j] / Cv[first, j]
-        rs = [t[4] for t in trades if t[4] is not None]
-        wins = [r for r in rs if r > 0]
-        row = {'sym': sym, 'name': P['name'].get(sym, ''), 'from': dates[first], 'to': dates[last], 'n': len(trades), 'wins': len(wins),
-               'win_rate': fnum(len(wins) / len(rs)) if rs else None, 'sum_r': fnum(sum(rs), 2) if rs else 0, 'avg_r': fnum(sum(rs) / len(rs), 2) if rs else None,
-               'best_r': max(rs) if rs else None, 'worst_r': min(rs) if rs else None,
-               'sys_ret': fnum(eq - 1), 'sys_cagr': fnum(eq ** (1 / yrs) - 1), 'sys_maxdd': fnum(mdd),
-               'bh_ret': fnum(bh - 1), 'bh_cagr': fnum(bh ** (1 / yrs) - 1), 'bh_maxdd': fnum(bmdd),
-               'time_in': fnum(days_in / (last - first + 1)), 'trades': trades[-8:][::-1], 'open': None}
-        if pos is not None:
-            r0 = pos['entry'] - pos['init']
-            row['open'] = {'date': pos['date'], 'entry': round(pos['entry'], 2), 'stop': round(pos['stop'], 2),
-                           'r_now': round((Cv[last, j] - pos['entry']) / r0, 2) if r0 > 0 else None}
+        ii = [i for i in range(i0, P.n) if not math.isnan(P.C[i, j])]
+        if len(ii) < 60:
+            continue
+        sg = hit.get(c0, set()); O, L, C, A = (P.O[:, j].tolist(), P.L[:, j].tolist(), P.C[:, j].tolist(), P.A[:, j].tolist()); nan = math.isnan
+        pos = pend = None; tr = []; eq = pk = 1.0; mdd = 0.0; din = 0; bpk, bdd = C[ii[0]], 0.0
+        for i in ii:
+            o, lo, c, a = O[i], L[i], C[i], A[i]
+            bpk = max(bpk, c); bdd = min(bdd, c / bpk - 1)
+            if pos and pos['out']:
+                px = (o if not nan(o) else c) * (1 - slip); eq *= px / pos['ref'] * (1 - fee); r0 = pos['e'] - pos['init']
+                tr.append([pos['d'], P.dates[i], round(pos['e'], 2), round(px, 2), round((px - pos['e']) / r0, 2) if r0 > 0 else None]); pos = None
+            if pend and not nan(lo) and lo <= pend[0] and pos is None:
+                px = (min(o, pend[0]) if not nan(o) else pend[0]) * (1 + slip); eq *= 1 - fee
+                pos = {'e': px, 'init': px - r['stop_atr'] * pend[1], 'stop': px - r['stop_atr'] * pend[1], 'ext': None, 'd': P.dates[i], 'ref': px, 'out': False}
+            pend = None
+            if pos:
+                eq *= c / pos['ref']; pos['ref'] = c; din += 1
+                if c < pos['stop']:
+                    pos['out'] = True
+                elif not nan(a):
+                    pos['ext'] = c if pos['ext'] is None else max(pos['ext'], c); pos['stop'] = max(pos['stop'], pos['ext'] - r['k_open'] * a)
+            pk = max(pk, eq); mdd = min(mdd, eq / pk - 1)
+            if pos is None and i in sg:
+                pend = (c + r['limit_atr'] * a, a)
+        a, b = ii[0], ii[-1]; y = max(cal(P.dates[a], P.dates[b]) / 365.25, .25); bh = C[b] / C[a]; rs = [t[4] for t in tr if t[4] is not None]
+        row = {'sym': s, 'name': uni[s], 'from': P.dates[a], 'to': P.dates[b], 'n': len(tr), 'wins': sum(1 for x in rs if x > 0), 'sum_r': fnum(sum(rs), 2),
+               'win_rate': fnum(sum(x > 0 for x in rs) / len(rs)) if rs else None, 'avg_r': fnum(sum(rs) / len(rs), 2) if rs else None,
+               'best_r': max(rs) if rs else None, 'worst_r': min(rs) if rs else None, 'sys_ret': fnum(eq - 1), 'sys_cagr': fnum(eq ** (1 / y) - 1),
+               'sys_maxdd': fnum(mdd), 'bh_ret': fnum(bh - 1), 'bh_cagr': fnum(bh ** (1 / y) - 1), 'bh_maxdd': fnum(bdd), 'time_in': fnum(din / len(ii)),
+               'trades': tr[-8:][::-1], 'open': None}
+        if pos:
+            r0 = pos['e'] - pos['init']
+            row['open'] = {'date': pos['d'], 'entry': round(pos['e'], 2), 'stop': round(pos['stop'], 2), 'r_now': round((C[b] - pos['e']) / r0, 2) if r0 > 0 else None}
         rows.append(row)
     return rows
 
 
-def summarize(eq_d, eq_v, spy_v, invested, trades, open_end, n_uni):
-    days = (dt.date.fromisoformat(eq_d[-1]) - dt.date.fromisoformat(eq_d[0])).days
-    yrs = days / 365.25
-    cagr = (eq_v[-1] / eq_v[0]) ** (1 / yrs) - 1
-    scagr = (spy_v[-1] / spy_v[0]) ** (1 / yrs) - 1
-    mdd, (pk, tr) = max_dd(eq_v, eq_d)
-    smdd, _ = max_dd(spy_v, eq_d)
-    # ช่วงต่ำกว่าจุดสูงสุดนานที่สุด
-    peak, pk_d, uw = eq_v[0], eq_d[0], 0
-    for v, d in zip(eq_v, eq_d):
-        if v >= peak:
-            peak, pk_d = v, d
-        else:
-            uw = max(uw, (dt.date.fromisoformat(d) - dt.date.fromisoformat(pk_d)).days)
-    rs = [t['r'] for t in trades if t['r'] is not None]
-    wins = [r for r in rs if r > 0]; loss = [r for r in rs if r <= 0]
-    gp = sum(t['pnl'] for t in trades if t['pnl'] and t['pnl'] > 0)
-    gl = -sum(t['pnl'] for t in trades if t['pnl'] and t['pnl'] < 0)
-    streak = best = 0
-    for t in trades:
-        if t['r'] is not None and t['r'] <= 0:
-            streak += 1; best = max(best, streak)
-        else:
-            streak = 0
-    rec = next((d for v, d in zip(eq_v, eq_d) if d > tr and v >= eq_v[eq_d.index(pk)]), None)
-    return {
-        'from': eq_d[0], 'to': eq_d[-1], 'years': fnum(yrs, 1), 'start': START_EQ, 'end': fnum(eq_v[-1], 0),
-        'cagr': fnum(cagr), 'total': fnum(eq_v[-1] / eq_v[0] - 1), 'maxdd': fnum(mdd), 'maxdd_peak': pk, 'maxdd_trough': tr,
-        'maxdd_recovered': rec, 'uw_days': uw, 'uw_months': fnum(uw / 30.44, 1), 'exposure': fnum(sum(invested) / len(invested)),
-        'spy_cagr': fnum(scagr), 'spy_maxdd': fnum(smdd), 'spy_end': fnum(spy_v[-1], 0),
-        'mar': fnum(cagr / -mdd, 2) if mdd < 0 else None, 'spy_mar': fnum(scagr / -smdd, 2) if smdd < 0 else None,
-        'trades': len(trades), 'trades_per_year': fnum(len(trades) / yrs, 1), 'win_rate': fnum(len(wins) / len(rs)) if rs else None,
-        'avg_r': fnum(sum(rs) / len(rs), 2) if rs else None, 'avg_win_r': fnum(sum(wins) / len(wins), 2) if wins else None,
-        'avg_loss_r': fnum(sum(loss) / len(loss), 2) if loss else None, 'pf': fnum(gp / gl, 2) if gl else None,
-        'max_loss_streak': best, 'avg_days': fnum(sum(t['days'] for t in trades) / len(trades), 1) if trades else None,
-        'best_r': max(rs) if rs else None, 'worst_r': min(rs) if rs else None, 'open_end': open_end, 'universe': n_uni,
-        'big_wins': len([r for r in rs if r >= 5]), 'big_win_share': fnum(sum(t['pnl'] for t in trades if t['r'] is not None and t['r'] >= 5) / gp, 3) if gp else None,
-    }
+# ---------- หลังขายขาดทุน ----------
+
+def after_sale(P, seeds=6):
+    """ไม้ที่ขายขาดทุนตามกฎใหม่: ราคาหลังขายเทียบราคาที่ขาย และเทียบถือ SPY"""
+    seen = {}
+    for s in range(seeds):
+        for t in run(P, R.NEW, FROM, s)[3]:
+            if t['pnl'] < 0 and t['why'] == 'stop':
+                seen[(t['sym'], t['entry'])] = t
+    T = list(seen.values()); di = {d: i for i, d in enumerate(P.dates)}; rows = []
+    for h, lab in ((5, '1 สัปดาห์'), (21, '1 เดือน'), (63, '3 เดือน'), (126, '6 เดือน'), (252, '1 ปี')):
+        a, sp, back, d20 = [], [], 0, 0
+        for t in T:
+            i = di[t['exit']]; j = P.ix[t['sym']]
+            if i + h >= P.n:
+                continue
+            path = [x for x in P.C[i:i + h + 1, j].tolist() if not math.isnan(x)]
+            if not path:
+                continue
+            a.append(path[-1] / t['sell'] - 1); sp.append(P.spy[i + h] / P.spy[i] - 1)
+            back += max(path) >= t['buy']; d20 += min(path) <= .8 * t['sell']
+        n = len(a)
+        rows.append({'id': f'd{h}', 'days': h, 'label': lab, 'n': n, 'hold_avg': fnum(sum(a) / n), 'hold_med': fnum(stt.median(a)), 'spy_avg': fnum(sum(sp) / n),
+                     'higher': fnum(sum(x > 0 for x in a) / n), 'beat_spy': fnum(sum(x > y for x, y in zip(a, sp)) / n), 'back_to_buy': fnum(back / n), 'drop20': fnum(d20 / n)})
+    return rows
 
 
-def prev_m(months, m):
-    return months[months.index(m) - 1]
-
+# ---------- ระบบ ETF ----------
 
 def etf_models(D):
-    def mclose(sym):
-        return {ym: c for ym, c, _ in SC.S(D[sym]).month_ends()} if sym in D else {}
-    M = {s: mclose(s) for s in ETF_SYMS}
-    months = sorted(M['SPY'])
-    need = ['SPY', 'BIL'] + SC.GTAA + ['VEU', 'AGG']
-    def hist(sym, k, m):  # ราคาปิดสิ้นเดือนย้อนหลัง k เดือน นับเดือน m
-        i = months.index(m)
-        vals = [M[sym].get(x) for x in months[max(0, i - k + 1):i + 1]]
-        return vals if len(vals) == k and all(v for v in vals) else None
+    def me(s):
+        return {ym: c for ym, c, _ in SC.S(D[s]).month_ends()} if s in D else {}
+    M = {s: me(s) for s in ETF_SYMS}; months = sorted(M['SPY']); G = R.MULTI; need = ['SPY', 'BIL'] + G + ['VEU', 'AGG', 'GLD']
+    if not all(M[s] for s in need):
+        return [], [], []
+
+    def hist(s, k, m):
+        i = months.index(m); v = [M[s].get(x) for x in months[max(0, i - k + 1):i + 1]]
+        return v if len(v) == k and all(v) else None
     ret = lambda s, a, b: M[s][b] / M[s][a] - 1
-    out = {'core': [], 'gtaa': [], 'gtaa_rb': [], 'gtaa_bh': [], 'gem': [], 'spy': []}
-    used = []
-    G = SC.GTAA
-    hold_rb = hold_bh = None
-    rbm = {m: None for m in range(1, 13)}   # ปรับพอร์ตปีละครั้ง ทดลองทุกเดือนของปี ดูว่าเดือนที่เลือกมีผลแค่ไหน
-    rbr = {}
+    ids = ('core', 'gtaa', 'gtaa_rb', 'gtaa_bh', 'gem', 'gold', 'gold_bh', 'spy'); out = {k: [] for k in ids}; used = []
+    rb = {x: .2 for x in G}; bh = dict(rb)
+
+    def step(h, a, b):
+        t0 = sum(h.values())
+        for x in G:
+            h[x] *= 1 + ret(x, a, b)
+        return sum(h.values()) / t0 - 1
     for a, b in zip(months, months[1:]):
-        if not all(a in M[s] and b in M[s] for s in need) or not all(hist(s, 13, a) for s in need):
+        if not all(a in M[s] and b in M[s] and hist(s, 13, a) for s in need):
             continue
-        sma = lambda s: sum(hist(s, 10, a)) / 10
-        core = ret('SPY', a, b) if M['SPY'][a] > sma('SPY') else ret('BIL', a, b)
-        gt = sum(ret(s, a, b) if M[s][a] > sma(s) else ret('BIL', a, b) for s in SC.GTAA) / len(SC.GTAA)
+        up = lambda s: M[s][a] > sum(hist(s, 10, a)) / 10
         r12 = {s: M[s][a] / hist(s, 13, a)[0] - 1 for s in ('SPY', 'VEU', 'BIL')}
         hold = ('SPY' if r12['SPY'] >= r12['VEU'] else 'VEU') if r12['SPY'] > r12['BIL'] else 'AGG'
-        out['core'].append(core); out['gtaa'].append(gt); out['gem'].append(ret(hold, a, b)); out['spy'].append(ret('SPY', a, b))
-        # ห้าสินทรัพย์ ถือตลอด ไม่ใช้เส้น 10 เดือน: ปรับกลับ 20% เท่ากันทุกสิ้นธันวาคม และแบบซื้อครั้งเดียวไม่ปรับเลย
-        if hold_rb is None:
-            hold_rb = {x: 1 / len(G) for x in G}; hold_bh = dict(hold_rb)
-            rbm = {m: dict(hold_rb) for m in rbm}
-        def step(h):  # เลื่อนมูลค่าแต่ละตัวหนึ่งเดือน คืนผลตอบแทนของทั้งพอร์ต
-            before = sum(h.values())
-            for x in G:
-                h[x] *= 1 + ret(x, a, b)
-            return sum(h.values()) / before - 1
-        def even(h):
-            tot = sum(h.values())
-            for x in G:
-                h[x] = tot / len(G)
-        out['gtaa_rb'].append(step(hold_rb)); out['gtaa_bh'].append(step(hold_bh))
-        for m, h in rbm.items():
-            rbr.setdefault(m, []).append(step(h))
-            if int(b[5:7]) == m:
-                even(h)
+        out['core'].append(ret('SPY' if up('SPY') else 'BIL', a, b)); out['gtaa'].append(sum(ret(s if up(s) else 'BIL', a, b) for s in G) / len(G))
+        out['gem'].append(ret(hold, a, b)); out['gold'].append(ret('GLD' if up('GLD') else 'BIL', a, b)); out['gold_bh'].append(ret('GLD', a, b))
+        out['spy'].append(ret('SPY', a, b)); out['gtaa_rb'].append(step(rb, a, b)); out['gtaa_bh'].append(step(bh, a, b))
         if b[5:7] == '12':
-            even(hold_rb)
+            t = sum(rb.values()); rb = {x: t / len(G) for x in G}
         used.append(b)
-    if not used:
-        return [], [], []
-    names = {'core': 'แบบที่หนึ่ง SPY กับเส้น 10 เดือน', 'gtaa': 'แบบที่สอง ห้าสินทรัพย์ ใช้เส้น 10 เดือน',
-             'gtaa_rb': 'ห้าสินทรัพย์ ถือตลอด ปรับกลับ 20% ทุกปี', 'gtaa_bh': 'ห้าสินทรัพย์ ซื้อครั้งเดียว ไม่ปรับเลย',
-             'gem': 'แบบที่สาม โมเมนตัมคู่', 'spy': 'ถือ SPY ตลอด'}
-    rows, curves, years = [], {}, {}
-    for k, rets in out.items():
-        v, cur = [], START_EQ
-        for r in rets:
-            cur *= 1 + r; v.append(cur)
-        yrs = len(rets) / 12
-        mdd, _ = max_dd([START_EQ] + v, [used[0]] + used)
-        yr = yearly(v, used, START_EQ)
-        mu = sum(rets) / len(rets); vol = (sum((r - mu) ** 2 for r in rets) / (len(rets) - 1)) ** 0.5 * 12 ** 0.5
-        rows.append({'id': k, 'name': names[k], 'cagr': fnum((v[-1] / START_EQ) ** (1 / yrs) - 1), 'maxdd': fnum(mdd),
-                     'worst_year': fnum(min(yr.values())), 'best_year': fnum(max(yr.values())), 'vol': fnum(vol), 'end': fnum(v[-1], 0)})
-        curves[k] = v
-        for y, r in yr.items():
-            years.setdefault(y, {'year': y})[k] = fnum(r)
-    yrs = len(used) / 12
-    def cg(rets):
-        cur = 1.0
-        for r in rets:
-            cur *= 1 + r
-        return cur ** (1 / yrs) - 1
-    period = {'from': used[0], 'to': used[-1],
-              'rb_month_cagr': {str(m): fnum(cg(r)) for m, r in rbr.items()},
-              'assets': [{'sym': x, 'cagr': fnum((M[x][used[-1]] / M[x][prev_m(months, used[0])]) ** (1 / yrs) - 1)} for x in G + ['BIL']]}
-    return rows, [years[y] for y in sorted(years)], period
+    names = {'core': 'แบบที่หนึ่ง SPY กับเส้น 10 เดือน', 'gtaa': 'แบบที่สอง ห้าสินทรัพย์ ใช้เส้น 10 เดือน', 'gtaa_rb': 'ห้าสินทรัพย์ ถือตลอด ปรับกลับ 20% ทุกปี',
+             'gtaa_bh': 'ห้าสินทรัพย์ ซื้อครั้งเดียว ไม่ปรับเลย', 'gem': 'แบบที่สาม โมเมนตัมคู่', 'gold': 'ทอง GLD ใช้เส้น 10 เดือน', 'gold_bh': 'ถือทอง GLD ตลอด', 'spy': 'ถือ SPY ตลอด'}
+    rows, n = [], len(used) / 12
+    for k in ids:
+        v = [START]; yr = {}
+        for m, r in zip(used, out[k]):
+            v.append(v[-1] * (1 + r)); yr[m[:4]] = (1 + yr.get(m[:4], 0)) * (1 + r) - 1
+        rows.append({'id': k, 'name': names[k], 'cagr': fnum((v[-1] / START) ** (1 / n) - 1), 'maxdd': fnum(max_dd(v, ['x'] * len(v))[0]),
+                     'worst_year': fnum(min(yr.values())), 'best_year': fnum(max(yr.values())), 'end': fnum(v[-1], 0)})
+    return rows, [], {'from': used[0], 'to': used[-1]}
+
+
+def etf_from_pit():
+    """สำรองเมื่อดาวน์โหลดจาก Yahoo ไม่ได้ (ทดสอบในเครื่อง): ใช้ ETF ที่มีในชุดข้อมูล VEA แทนด้วย EFA BIL แทนด้วย SHY"""
+    import pandas as pd
+    import pit
+    mp = {'SPY': 'SPY', 'BIL': 'SHY', 'VTI': 'VTI', 'VEA': 'EFA', 'IEF': 'IEF', 'VNQ': 'VNQ', 'VEU': 'VEU', 'AGG': 'AGG', 'GLD': 'GLD'}
+    d = pd.read_parquet(pit.fetch('prices.parquet'), columns=['date', 'ticker', 'open', 'close', 'adj_close'], filters=[('ticker', 'in', sorted(set(mp.values()))), ('date', '>=', dt.datetime(2005, 1, 1))])
+    out = {}
+    for s, src in mp.items():
+        x = d[d['ticker'] == src].sort_values('date'); f = x['adj_close'] / x['close']
+        out[s] = [[t.strftime('%Y-%m-%d'), float(o), float(c), float(c), float(c), 0.0] for t, o, c in zip(x['date'], x['open'] * f, x['adj_close'])]
+    return out
+
+
+def build():
+    global P
+    import lists as LI
+    import pit
+    uni = LI.load(SC.get, SC.log)
+    try:
+        E = SC.download(ETF_SYMS, '2005-01-01') if not os.environ.get('NO_YAHOO') else {}
+    except Exception as e:
+        SC.log('[backtest] Yahoo ใช้ไม่ได้', type(e).__name__); E = {}
+    src = 'yahoo' if len(E) >= len(ETF_SYMS) - 1 else 'pit'
+    if src == 'pit':
+        E = etf_from_pit()
+    P = pit.Panel(etf_bars={s: b for s, b in E.items() if s in R.MULTI + ['GLD', 'SPY']}, sector={s: SC.SEC_TH.get(u['s'], u['s']) for s, u in uni.items()}, name={s: u['n'] for s, u in uni.items()})
+    P.sigs(); P.sigs(None); P.sigs(1.5)
+    return uni, E, src
 
 
 def main():
-    import numpy as np
-    uni = SC.universe()
-    D = SC.download(list(uni) + ETF_SYMS, DL_START)
-    if 'SPY' not in D:
-        raise SystemExit('ไม่มีข้อมูล SPY')
-    P = prep(D, uni)
-    eq_d, eq_v, spy_v, invested, trades, open_end, n_uni = stock_test(P, SC.VOL_MIN)
-    summ = summarize(eq_d, eq_v, spy_v, invested, trades, open_end, n_uni)
-    # เทียบเงื่อนไขปริมาณซื้อขายวันทะลุ: ไม่ใช้เลย ระดับที่ระบบใช้ และเข้มขึ้น
-    keep = ('cagr', 'maxdd', 'end', 'trades', 'win_rate', 'avg_r', 'pf', 'max_loss_streak', 'exposure', 'mar')
-    vol_test = []
-    for vid, vm, nm in (('none', None, 'ไม่ดูปริมาณซื้อขาย'), ('v12', SC.VOL_MIN, f'ปริมาณ {SC.VOL_MIN} เท่าขึ้นไป (ระบบใช้อยู่)'), ('v15', 1.5, 'ปริมาณ 1.5 เท่าขึ้นไป')):
-        v = summ if vm == SC.VOL_MIN else summarize(*stock_test(P, vm))
-        vol_test.append(dict({'id': vid, 'name': nm, 'current': vm == SC.VOL_MIN}, **{k: v[k] for k in keep}))
-        SC.log(f"[backtest] volume >= {vm}: CAGR {v['cagr']} maxDD {v['maxdd']} trades {v['trades']} avgR {v['avg_r']}")
-    P['SIG'] = P['SIG'] & (np.nan_to_num(P['VOLX'], nan=0.0) >= SC.VOL_MIN)   # หุ้นรายตัวใช้กฎเดียวกับระบบ
-    ps = per_stock(P)
-    STK.write_text(json.dumps({'version': 1, 'made': dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds'), 'rows': ps},
-                              ensure_ascii=False, separators=(',', ':'), allow_nan=False), encoding='utf-8')
-    SC.log(f"[backtest] หุ้นรายตัว {len(ps)} ตัว ระบบชนะการถือเฉย ๆ {sum(1 for r in ps if r['sys_ret'] > r['bh_ret'])} ตัว")
-    sy, py = yearly(eq_v, eq_d), yearly(spy_v, eq_d)
-    years = [{'year': y, 'sys': fnum(sy[y]), 'spy': fnum(py.get(y))} for y in sorted(sy)]
-    curve, peak = [], 0
-    for i, d in enumerate(eq_d):
-        peak = max(peak, eq_v[i])
-        last_of_week = i == len(eq_d) - 1 or dt.date.fromisoformat(eq_d[i + 1]).isocalendar()[1] != dt.date.fromisoformat(d).isocalendar()[1]
-        if last_of_week:
-            curve.append({'date': d, 'sys': fnum(eq_v[i], 0), 'spy': fnum(spy_v[i], 0), 'dd': fnum(eq_v[i] / peak - 1)})
-    rs = [t['r'] for t in trades if t['r'] is not None]
-    buckets = [('ขาดทุนราว 1R (โดนจุดตัดขาดทุนแรก)', lambda r: r <= -0.9), ('ขาดทุนน้อยกว่า 1R', lambda r: -0.9 < r <= 0),
-               ('กำไรไม่ถึง 1R', lambda r: 0 < r < 1), ('กำไร 1 ถึง 2R', lambda r: 1 <= r < 2),
-               ('กำไร 2 ถึง 5R', lambda r: 2 <= r < 5), ('กำไร 5R ขึ้นไป', lambda r: r >= 5)]
-    rb = [{'id': i, 'bucket': b, 'n': len([r for r in rs if f(r)])} for i, (b, f) in enumerate(buckets)]
-    etf, etf_years, etf_period = etf_models(D)
-    code = (ROOT / 'backtest.py').read_text(encoding='utf-8')
-    out = {
-        'version': 1, 'made': dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds'),
-        'summary': summ, 'years': years, 'curve': curve, 'rbuckets': rb, 'etf': etf, 'etf_years': etf_years,
-        'etf_period': etf_period, 'recent': trades[-40:][::-1], 'vol_test': vol_test,
-        'meta': [{'label': 'ราคา', 'value': 'Yahoo Finance ผ่าน yfinance ราคารายวันปรับเงินปันผลและแตกพาร์แล้ว'},
-                 {'label': 'ช่วงทดสอบ', 'value': f"{summ['from']} ถึง {summ['to']} เงินต้น ${START_EQ:,.0f}"},
-                 {'label': 'เงื่อนไขปริมาณซื้อขาย', 'value': f'วันทะลุต้องมีปริมาณซื้อขายอย่างน้อย {SC.VOL_MIN} เท่าของค่าเฉลี่ย 50 วันก่อนหน้า'},
-                 {'label': 'ข้อจำกัด', 'value': 'ใช้รายชื่อ S&P 500 และ Nasdaq-100 ปัจจุบัน ไม่มีหุ้นที่ถูกถอดออกหรือล้มหายไป ผลจึงดีกว่าความจริง ไม่มีตัวกรองวันประกาศงบ ไม่คิดดอกเบี้ยเงินสด คิดค่าเสียเปรียบราคา 0.05% ต่อขา'},
-                 {'label': 'backtest.py', 'value': code, 'type': 'code', 'lang': 'python'}],
-    }
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(out, ensure_ascii=False, separators=(',', ':'), allow_nan=False), encoding='utf-8')
-    SC.log(f"[backtest] {summ['from']}..{summ['to']} CAGR {summ['cagr']} maxDD {summ['maxdd']} trades {summ['trades']} "
-           f"win {summ['win_rate']} avgR {summ['avg_r']} | SPY CAGR {summ['spy_cagr']}")
+    import pit
+    t0 = dt.datetime.now(); uni, E, src = build(); log = SC.log
+    log(f'[backtest] ข้อมูล {P.dates[0]} ถึง {P.dates[-1]} หุ้น {len(P.cols)} ตัว ETF จาก {src} ใช้เวลา {(dt.datetime.now() - t0).seconds} วินาที')
+    i0 = P.at(FROM); spy = [START * x / P.spy[i0] for x in P.spy[i0:]]
+    res = {k: run(P, r) for k, r in (('new', R.NEW), ('old', R.OLD))}
+    sm = {k: summary(*x, spy) for k, x in res.items()}
+    for k, s in sm.items():
+        log(f"[backtest] {k}: ต่อปี {s['cagr']:.2%} ลงลึกสุด {s['maxdd']:.1%} ไม้ {s['trades']} ชนะ {s['win_rate']:.0%} เฉลี่ย {s['avg_r']}R แย่สุดต่อไม้ {s['worst_hit']:.2%} ของพอร์ต")
+    N = R.NEW; legs = {k: pit.plan_legs(P, w) for k, w in R.PLANS.items() if w['stock'] < 1}
+    VAR.update({'old': (R.OLD, {}), 'old_close': (dict(R.OLD, exit='close'), {}), 'old_rope': (dict(R.OLD, exit='close', k_open=10, k_closed=10), {}), 'new': (N, {}),
+                'rope8': (dict(N, k_open=8, k_closed=8), {}), 'rope12': (dict(N, k_open=12, k_closed=12), {}), 'stop4': (dict(N, stop_atr=4), {}), 'stop10': (dict(N, stop_atr=10), {}),
+                'n10': (R.NEW10, {}), 'vol0': (N, {'vol': None}), 'vol15': (N, {'vol': 1.5}), 'nogate': (N, {'gate': [True] * P.n}),
+                'mix': (N, {'plan': R.PLANS['mix'], 'legs': legs['mix']})})
+    names = {'old': 'กฎเดิม', 'old_close': 'กฎเดิม แต่ขายเมื่อปิดต่ำกว่าเชือก', 'old_rope': 'และเชือกยาว 10 ATR', 'new': 'และถือ 20 ตัว ตัวละ 5% (กฎใหม่)', 'rope8': 'กฎใหม่ เชือก 8 ATR',
+             'rope12': 'กฎใหม่ เชือก 12 ATR', 'stop4': 'กฎใหม่ จุดขายแรก 4 ATR', 'stop10': 'กฎใหม่ จุดขายแรก 10 ATR', 'n10': 'กฎใหม่ ถือ 10 ตัว ตัวละ 10%', 'vol0': 'กฎใหม่ ไม่ดูปริมาณซื้อขาย',
+             'vol15': 'กฎใหม่ ปริมาณ 1.5 เท่าขึ้นไป', 'nogate': 'กฎใหม่ ไม่ใช้ประตูตลาด', 'mix': 'แผนผสม หุ้น 40 SPY 30 ETF 15 ทอง 15'}
+    M = many(list(VAR))
+    variants = [dict({'id': k, 'name': names[k]}, **M[k]) for k in VAR]
+    for v in variants:
+        log(f"[backtest] {v['id']:10s} {v['cagr']:.2%} ({v['lo']:.1%} ถึง {v['hi']:.1%}) ลงลึกสุด {v['maxdd']:.1%} ไม้ต่อปี {v['npy']:.0f} ลงทุน {v['exposure']:.0%}")
+    vt = {'none': 'vol0', 'v12': 'new', 'v15': 'vol15'}
+    vol_test = [{'id': a, 'name': names[b] if a != 'v12' else 'ปริมาณ 1.2 เท่าขึ้นไป (ใช้อยู่)', 'current': a == 'v12', 'cagr': M[b]['cagr'], 'maxdd': M[b]['maxdd'], 'trades_per_year': M[b]['npy']} for a, b in vt.items()]
+    d, v = res['new'][0], res['new'][1]; vo = res['old'][1]
+    ys, yo, yp = yearly(v, d), yearly(vo, d), yearly(spy, d)
+    years = [{'year': y, 'sys': fnum(ys[y]), 'old': fnum(yo[y]), 'spy': fnum(yp[y])} for y in sorted(ys)]
+    curve, pk = [], 0
+    for i, x in enumerate(d):
+        pk = max(pk, v[i])
+        if i == len(d) - 1 or dt.date.fromisoformat(d[i + 1]).isocalendar()[1] != dt.date.fromisoformat(x).isocalendar()[1]:
+            curve.append({'date': x, 'sys': fnum(v[i], 0), 'old': fnum(vo[i], 0), 'spy': fnum(spy[i], 0), 'dd': fnum(v[i] / pk - 1)})
+    # ช่วงย่อยและก่อนปี 2008 (ใช้สำหรับดูว่าผลคงเส้นคงวาหรือไม่)
+    mixr = run(P, N, plan=R.PLANS['mix'], legs=legs['mix']); mm = max_dd(mixr[1], mixr[0]); ym = yearly(mixr[1], mixr[0])
+    plans = [{'id': 'mix', 'name': names['mix'], 'cagr': M['mix']['cagr'], 'lo': M['mix']['lo'], 'hi': M['mix']['hi'], 'maxdd': M['mix']['maxdd'], 'worst_year': fnum(min(ym.values()))},
+             {'id': 'stock', 'name': 'หุ้นระบบทั้งพอร์ต', 'cagr': M['new']['cagr'], 'lo': M['new']['lo'], 'hi': M['new']['hi'], 'maxdd': M['new']['maxdd'], 'worst_year': fnum(min(ys.values()))},
+             {'id': 'spy', 'name': 'ถือ SPY อย่างเดียว', 'cagr': sm['new']['spy_cagr'], 'lo': None, 'hi': None, 'maxdd': sm['new']['spy_maxdd'], 'worst_year': fnum(min(yp.values()))}]
+    rs = [t['r'] for t in res['new'][3] if t['r'] is not None]
+    bk = [('ขาดทุนเกิน 1R', lambda r: r <= -1.05), ('ขาดทุนราว 1R หรือน้อยกว่า', lambda r: -1.05 < r <= 0), ('กำไรไม่ถึง 1R', lambda r: 0 < r < 1), ('กำไร 1 ถึง 2R', lambda r: 1 <= r < 2),
+          ('กำไร 2 ถึง 5R', lambda r: 2 <= r < 5), ('กำไร 5R ขึ้นไป', lambda r: r >= 5)]
+    etf, _, per = etf_models(E) if 'DBC' in E else ([], [], [])
+    ps = per_stock(P, {s: u['n'] for s, u in uni.items() if u['in']})
+    made = dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')
+    code = lambda n: {'label': n, 'value': (ROOT / n).read_text(encoding='utf-8'), 'type': 'code', 'lang': 'python'}
+    ndx_only = 'หุ้น Nasdaq-100 ที่ไม่อยู่ใน S&P 500 ไม่อยู่ในการทดสอบ เพราะไม่มีรายชื่อย้อนหลังพร้อมราคา'
+    meta = [{'label': 'รายชื่อและราคาหุ้น', 'value': 'สมาชิก S&P 500 จริงของแต่ละวัน รวมหุ้นที่ถูกถอดออกหรือล้มหายไป จาก github.com/Johnbrick123/sp500-data'},
+            {'label': 'ราคา ETF', 'value': 'Yahoo Finance ผ่าน yfinance' if src == 'yahoo' else 'ชุดข้อมูลเดียวกับหุ้น'},
+            {'label': 'ช่วงทดสอบ', 'value': f'{d[0]} ถึง {d[-1]} เงินต้น ${START:,.0f}'},
+            {'label': 'ค่าใช้จ่าย', 'value': 'ค่าธรรมเนียม 0.10% บวก VAT 7% และค่าเสียเปรียบราคา 0.05% ทุกครั้งที่ซื้อและขาย เงินว่างได้ดอกเบี้ยพันธบัตรระยะสั้น'},
+            {'label': 'ช่วงผลลัพธ์', 'value': f'สุ่มข้ามสัญญาณ 15% จำนวน {SEEDS} รอบ ตัวเลขกลางคือค่ามัธยฐาน ช่วงคือ 5% ถึง 95%'}, {'label': 'ข้อจำกัด', 'value': ndx_only + ' ไม่มีตัวกรองวันประกาศงบ'},
+            code('backtest.py'), code('engine.py'), code('rules.py'), code('pit.py')]
+    SC.write_json(OUT, {'version': 2, 'made': made, 'summary': dict(sm['new'], med=M['new']), 'old': dict(sm['old'], med=M['old']), 'variants': variants, 'plans': plans, 'years': years, 'curve': curve,
+                        'rbuckets': [{'id': i, 'bucket': n, 'n': sum(1 for r in rs if f(r))} for i, (n, f) in enumerate(bk)], 'vol_test': vol_test, 'etf': etf, 'etf_period': per,
+                        'recent': [dict(t, buy=fnum(t['buy'], 2), sell=fnum(t['sell'], 2), r=fnum(t['r'], 2), pnl=fnum(t['pnl'], 2), cost=None, eq0=None) for t in res['new'][3][-40:][::-1]], 'meta': meta})
+    SC.write_json(OUT.with_name('bt_stocks.json'), {'version': 2, 'made': made, 'rows': ps})
+    af = after_sale(P)
+    SC.write_json(OUT.with_name('after_sale.json'), {'rows': af, 'meta': [{'label': 'วิธีคิด', 'value': f"ไม้ที่ขายขาดทุนตามกฎใหม่ {af[0]['n']:,} ไม้ หุ้น S&P 500 ตามรายชื่อจริงของแต่ละวัน {d[0]} ถึง {d[-1]}"}, code('backtest.py')]})
+    log(f"[backtest] หุ้นรายตัว {len(ps)} ตัว หลังขายขาดทุน {af[0]['n']} ไม้ รวมใช้เวลา {(dt.datetime.now() - t0).seconds} วินาที")
 
 
 if __name__ == '__main__':

@@ -3,15 +3,15 @@
 
 รันบน GitHub Actions หลังตลาดสหรัฐปิด (ดู .github/workflows/daily.yml)
 ราคา: Yahoo Finance ผ่าน yfinance (รายวัน ปรับเงินปันผลและแตกพาร์แล้ว) ไม่ต้องใช้คีย์
-ผลลัพธ์: data/tf.json  (ผลคัดกรองทั่วไป ไม่มีข้อมูลพอร์ตของใคร)
+ผลลัพธ์: data/tf.json และ data/hist.json (ผลคัดกรองทั่วไป ไม่มีข้อมูลพอร์ตของใคร)
+         data/signals.json (สัญญาณรายวันย้อนหลัง) และ data/shadow.json (พอร์ตเงากฎใหม่และกฎเดิม)
+กฎทั้งหมดอยู่ใน rules.py รายชื่อหุ้นอยู่ใน lists.py
 
 รันในเครื่อง:  python screen.py data/tf.json
 ทดสอบด้วยข้อมูลจำลอง:  TF_MOCK=mock.json python screen.py out.json
 บังคับคำนวณใหม่แม้ข้อมูลล่าสุดแล้ว:  FORCE=1 python screen.py data/tf.json
 """
-import csv
 import datetime as dt
-import io
 import json
 import os
 import sys
@@ -20,30 +20,23 @@ import urllib.request
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import lists as LI
+import rules as R
+
 ROOT = Path(__file__).resolve().parent
 OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'data' / 'tf.json'
 MOCK = os.environ.get('TF_MOCK', '')
 FORCE = os.environ.get('FORCE', '') not in ('', '0')
-VERSION = 1
+VERSION = 2
 LOOKBACK_DAYS = 700      # ปฏิทิน ~ 480 วันทำการ: เส้น 200 วันครบทุกจุดของกราฟ 260 วัน และสถานะประตูย้อนหลังครบ
-TRACK_N = 20             # เก็บราคาปิด ATR สูงสุด ต่ำสุด ย้อนหลังกี่วันทำการ ให้ Claude ใช้เลื่อนเชือก
+TRACK_N = 60             # เก็บราคาปิด ATR สูงสุด ต่ำสุด ย้อนหลังกี่วันทำการ ให้ Claude ใช้คำนวณเชือก
+LOG_N = 90               # เก็บสัญญาณรายวันย้อนหลังกี่วันทำการ ให้แดชบอร์ดตรวจว่าไม้ไหนซื้อนอกกฎ
 EARN_WINDOW = 10         # สแกนปฏิทินประกาศงบล่วงหน้ากี่วันทำการ
 HIST_N = 252             # ประวัติราคาปิดและเส้นค่าเฉลี่ยกี่วันทำการ (ราว 1 ปี) สำหรับกราฟหุ้นรายตัว
-VOL_MIN = 1.2           # วันที่ราคาทะลุ ปริมาณซื้อขายต้องอย่างน้อยกี่เท่าของค่าเฉลี่ย 50 วันก่อนหน้า (ผลทดสอบย้อนหลังดีกว่าไม่ใช้)
+VOL_MIN = R.GATE['vol_min']   # วันที่ราคาทะลุ ปริมาณซื้อขายต้องอย่างน้อยกี่เท่าของค่าเฉลี่ย 50 วันก่อนหน้า
 HL_N = 70                # ราคาสูงสุดและต่ำสุดรายวันย้อนหลังกี่วันทำการ (ครอบช่วง 50 วันที่ใช้หาจุดทะลุ)
 ET = ZoneInfo('America/New_York')
-SP500_URL = 'https://raw.githubusercontent.com/datasets/s-and-p-500-companies/main/data/constituents.csv'
 
-NDX = ('ADBE AMD ABNB ALNY GOOGL GOOG AMZN AEP AMGN ADI AAPL AMAT APP ARM ASML ALAB ADSK ADP AXON BKR BKNG AVGO CDNS CTAS '
-       'CSCO CCEP CMCSA CEG CPRT CRWV COST CRWD CSX DDOG DXCM FANG DASH EA EXC FAST FER FTNT GEHC GILD HON IDXX INTC INTU '
-       'ISRG KDP KLAC KHC LRCX LIN LITE MAR MRVL MELI META MCHP MU MSFT MSTR MDLZ MPWR MNST NBIS NFLX NVDA NXPI ORLY ODFL '
-       'PCAR PLTR PANW PAYX PYPL PDD PEP QCOM REGN RKLB ROP ROST SNDK STX SHOP SBUX SNPS TMUS TTWO TER TSLA TXN TRI VRTX '
-       'WMT WBD WDC WDAY XEL').split()  # รายชื่อ Nasdaq-100 ณ 30 พ.ย. 2026
-NDX_SEC = {'ALNY': 'Health Care', 'ARM': 'Information Technology', 'ASML': 'Information Technology',
-           'ALAB': 'Information Technology', 'CCEP': 'Consumer Staples', 'CRWV': 'Information Technology',
-           'FER': 'Industrials', 'LITE': 'Information Technology', 'MELI': 'Consumer Discretionary',
-           'MSTR': 'Information Technology', 'NBIS': 'Information Technology', 'PDD': 'Consumer Discretionary',
-           'RKLB': 'Industrials', 'SHOP': 'Information Technology', 'TRI': 'Industrials', 'SNDK': 'Information Technology'}
 SEC_TH = {'Information Technology': 'เทคโนโลยี', 'Communication Services': 'สื่อสาร', 'Consumer Discretionary': 'สินค้าฟุ่มเฟือย',
           'Consumer Staples': 'สินค้าจำเป็น', 'Health Care': 'สุขภาพ', 'Financials': 'การเงิน', 'Industrials': 'อุตสาหกรรม',
           'Energy': 'พลังงาน', 'Materials': 'วัสดุ', 'Utilities': 'สาธารณูปโภค', 'Real Estate': 'อสังหาฯ'}
@@ -53,11 +46,10 @@ ETF_TXT = '''ตลาดหลัก|SPY S&P 500;QQQ Nasdaq-100;DIA ดาว�
 ต่างประเทศ|VEA ประเทศพัฒนาแล้ว;VWO ตลาดเกิดใหม่;VEU ทั่วโลกนอกสหรัฐ;EFA ยุโรป ออสเตรเลีย ตะวันออกไกล;EEM ตลาดเกิดใหม่ MSCI;EWJ ญี่ปุ่น;FXI จีนหุ้นใหญ่;MCHI จีน;KWEB อินเทอร์เน็ตจีน;INDA อินเดีย;EWT ไต้หวัน;EWY เกาหลีใต้;EWG เยอรมนี;EWU อังกฤษ;EWC แคนาดา;EWA ออสเตรเลีย;EWZ บราซิล;EWW เม็กซิโก;THD ไทย;VNM เวียดนาม;EWS สิงคโปร์;EIDO อินโดนีเซีย
 พันธบัตร|SGOV ตั๋วเงินคลัง 0-3 เดือน;BIL ตั๋วเงินคลัง 1-3 เดือน;SHY พันธบัตรรัฐ 1-3 ปี;IEF พันธบัตรรัฐ 7-10 ปี;TLT พันธบัตรรัฐ 20 ปีขึ้นไป;TIP พันธบัตรกันเงินเฟ้อ;AGG ตราสารหนี้รวม;BND ตราสารหนี้รวม Vanguard;LQD หุ้นกู้เกรดลงทุน;HYG หุ้นกู้ผลตอบแทนสูง
 สินค้าโภคภัณฑ์|GLD ทองคำ;SLV โลหะเงิน;DBC สินค้าโภคภัณฑ์รวม;USO น้ำมันดิบ;DBA สินค้าเกษตร
-อสังหาฯ|VNQ REIT สหรัฐ
-อินเวิร์ส|SH ตรงข้าม S&P 500;PSQ ตรงข้าม Nasdaq-100'''
+อสังหาฯ|VNQ REIT สหรัฐ'''
 ETFS = [(x.split(' ', 1)[0], cat, x.split(' ', 1)[1]) for line in ETF_TXT.split('\n')
         for cat, items in [line.split('|')] for x in items.split(';')]
-GTAA = ['VTI', 'VEA', 'IEF', 'VNQ', 'DBC']
+GTAA = R.MULTI
 
 
 def log(*a):
@@ -78,28 +70,6 @@ def get(url, headers=None, tries=4, timeout=40):
 
 def r2(x, n=2):
     return None if x is None else round(x, n)
-
-
-# ---------- รายชื่อหลักทรัพย์ ----------
-
-def universe():
-    """S&P 500 (ไฟล์ล่าสุดจาก GitHub ถ้าดึงไม่ได้ใช้สำเนาในโฟลเดอร์ data) + Nasdaq-100"""
-    cache = ROOT / 'data' / 'sp500.csv'
-    text = None
-    if not MOCK:
-        try:
-            text = get(SP500_URL)
-            if text.count('\n') > 450:
-                cache.write_text(text, encoding='utf-8')
-        except Exception as e:
-            log('[universe] ดึงรายชื่อ S&P 500 ไม่ได้ ใช้สำเนาเดิม:', type(e).__name__)
-            text = None
-    if text is None:
-        text = cache.read_text(encoding='utf-8')
-    uni = {r['Symbol'].strip(): (r['Security'].strip(), r['GICS Sector'].strip()) for r in csv.DictReader(io.StringIO(text))}
-    for s in NDX:
-        uni.setdefault(s, (s, NDX_SEC.get(s, '')))
-    return uni
 
 
 # ---------- ราคา ----------
@@ -144,13 +114,31 @@ def partial_last(df, tk):
         sub = df[tk]
     else:
         sub = df
-    sub = sub.dropna(how='all')
+    sub = sub[['Open', 'High', 'Low', 'Close', 'Volume']].dropna(how='all')
     if sub.empty:
         return None
     row = sub.iloc[-1]
     if pd.isna(row['Close']) and pd.notna(row['Volume']) and row['Volume'] > 0:
         return pd.Timestamp(sub.index[-1]).strftime('%Y-%m-%d')
     return None
+
+
+def frame_splits(df, tk):
+    """วันที่และอัตราแตกพาร์ในตารางของ Yahoo เช่น [['2024-06-10', 10.0]]"""
+    import pandas as pd
+    if df is None or df.empty:
+        return []
+    if isinstance(df.columns, pd.MultiIndex):
+        if tk not in df.columns.get_level_values(0):
+            return []
+        df = df[tk]
+    if 'Stock Splits' not in df.columns:
+        return []
+    s = df['Stock Splits'].dropna()
+    return [[pd.Timestamp(d).strftime('%Y-%m-%d'), round(float(v), 6)] for d, v in s.items() if v > 0 and v != 1]
+
+
+SPLITS = {}   # {ชื่อย่อ: [[วันที่, อัตรา], ...]} เติมตอนดาวน์โหลดราคา
 
 
 def meta_bar(s, day):
@@ -215,7 +203,7 @@ def download(syms, start):
         for i in range(0, len(todo), 100):
             chunk = todo[i:i + 100]
             try:
-                df = yf.download([ysym(s) for s in chunk], start=start, interval='1d', auto_adjust=True, actions=False,
+                df = yf.download([ysym(s) for s in chunk], start=start, interval='1d', auto_adjust=True, actions=True,
                                  group_by='ticker', threads=4, progress=False, timeout=30)
             except Exception as e:
                 log(f'[price] ชุด {i // 100 + 1} ล้มเหลว: {type(e).__name__}')
@@ -226,6 +214,9 @@ def download(syms, start):
                 b = frame_bars(df, ysym(s).upper())
                 if len(b) >= 60:
                     out[s] = b
+                    sp = frame_splits(df, ysym(s).upper())
+                    if sp:
+                        SPLITS[s] = sp
                     p = partial_last(df, ysym(s).upper())
                     if p:
                         pend[s] = p
@@ -339,44 +330,45 @@ class S:  # ข้อมูลรายวันของหลักทรั�
         i = s.n - 1 if i is None else i
         return sum(s.tr[i - k + 1:i + 1]) / k if i - k + 1 >= 1 else None
 
-    def ret(s, k):
-        return s.c[-1] / s.c[-1 - k] - 1 if s.n > k else None
+    def ret(s, k, i=None):
+        i = s.n - 1 if i is None else i
+        return s.c[i] / s.c[i - k] - 1 if i >= k else None
 
-    def stats(s):
-        L = s.n - 1; c = s.c[L]
-        o = {'close': c, 'chg': s.c[L] / s.c[L - 1] - 1 if L else None, 'sma50': s.sma(50), 'sma200': s.sma(200),
-             'sma200p': s.sma(200, L - 20) if L >= 220 else None, 'atr': s.atr(), 'ret1m': s.ret(21),
-             'ret6': s.ret(126), 'ret12': s.ret(252)}
-        w = min(252, s.n)
-        o['hi52'] = max(s.h[-w:]); o['lo52'] = min(s.l[-w:])
-        o['hi50'] = max(s.h[-51:-1]) if s.n > 51 else None   # จุดสูงสุดของ 50 วันก่อนหน้า (ไม่รวมวันนี้)
+    def stats(s, i=None):   # ค่าทุกตัวหลังราคาปิดของแท่งที่ i (ค่าเริ่มต้นคือแท่งล่าสุด)
+        L = s.n - 1 if i is None else i; c = s.c[L]
+        o = {'close': c, 'chg': s.c[L] / s.c[L - 1] - 1 if L else None, 'sma50': s.sma(50, L), 'sma200': s.sma(200, L),
+             'sma200p': s.sma(200, L - 20) if L >= 220 else None, 'atr': s.atr(L), 'ret1m': s.ret(21, L),
+             'ret6': s.ret(126, L), 'ret12': s.ret(252, L)}
+        a = max(0, L - 251)
+        o['hi52'] = max(s.h[a:L + 1]); o['lo52'] = min(s.l[a:L + 1])
+        o['hi50'] = max(s.h[L - 50:L]) if L >= 51 else None   # จุดสูงสุดของ 50 วันก่อนหน้า (ไม่รวมวันนี้)
         # วันที่เกิดจุดสูงสุดนั้น (ถ้าเท่ากันหลายวัน ใช้วันล่าสุด) ให้กราฟชี้ได้ว่ายอดมาจากวันไหน
-        o['hi50_date'] = s.d[L - 50 + max(range(50), key=lambda j: (s.h[L - 50 + j], j))] if s.n > 51 else None
-        o['lo50'] = min(s.l[-51:-1]) if s.n > 51 else None
-        av = s.v[-51:-1]
-        o['volx'] = s.v[L] / (sum(av) / len(av)) if s.n > 51 and sum(av) > 0 else None
-        o['adv'] = sum(s.c[i] * s.v[i] for i in range(max(0, s.n - 50), s.n)) / min(50, s.n)
+        o['hi50_date'] = s.d[L - 50 + max(range(50), key=lambda j: (s.h[L - 50 + j], j))] if L >= 51 else None
+        av = s.v[L - 50:L]
+        o['volx'] = s.v[L] / (sum(av) / len(av)) if L >= 51 and sum(av) > 0 else None
+        b = max(0, L - 49)
+        o['adv'] = sum(s.c[k] * s.v[k] for k in range(b, L + 1)) / (L + 1 - b)
         return o
+
+    def at(s, day):   # ตำแหน่งแท่งของวัน day หรือ None
+        if not hasattr(s, 'ix'):
+            s.ix = {d: k for k, d in enumerate(s.d)}
+        return s.ix.get(day)
 
     def month_ends(s):  # ราคาปิดสิ้นเดือนของเดือนที่จบแล้ว
         me = []
         for i in range(s.n):
             if i == s.n - 1 or s.d[i][:7] != s.d[i + 1][:7]:
                 me.append((s.d[i][:7], s.c[i], i))
-        last = dt.date.fromisoformat(s.d[-1]); nx = last + dt.timedelta(days=1)
-        while nx.weekday() >= 5:
-            nx += dt.timedelta(days=1)
-        if nx.month == last.month:
-            me = me[:-1]
-        return me
+        return me if R.ends_month(s.d[-1]) else me[:-1]
 
 
 def week_end(spy, i):
-    """แท่งที่ i เป็นแท่งสุดท้ายของสัปดาห์หรือไม่ (วันศุกร์ หรือวันทำการสุดท้ายก่อนวันหยุด)"""
+    """แท่งที่ i เป็นแท่งสุดท้ายของสัปดาห์หรือไม่ (วันศุกร์ หรือวันทำการสุดท้ายก่อนวันหยุดของตลาด)"""
     d = dt.date.fromisoformat(spy.d[i])
     if i < spy.n - 1:
-        return dt.date.fromisoformat(spy.d[i + 1]).isocalendar()[1] != d.isocalendar()[1]
-    return d.weekday() == 4
+        return dt.date.fromisoformat(spy.d[i + 1]).isocalendar()[:2] != d.isocalendar()[:2]
+    return R.ends_week(d)
 
 
 def gate_series(spy):  # สถานะประตูตลาดที่มีผลหลังราคาปิดแต่ละวัน ตรวจด้วยราคาปิดวันสุดท้ายของสัปดาห์
@@ -394,14 +386,61 @@ def up_to_date():
     if FORCE or MOCK or not OUT.exists():
         return False
     try:
-        s = json.loads(OUT.read_text(encoding='utf-8'))['summary']
-        now = dt.datetime.now(ET)
-        d = now.date() if now.hour * 60 + now.minute >= 16 * 60 + 30 else now.date() - dt.timedelta(days=1)
-        while d.weekday() >= 5:
-            d -= dt.timedelta(days=1)
-        return s.get('last') == d.isoformat()
+        d = json.loads(OUT.read_text(encoding='utf-8'))
+        return d.get('version') == VERSION and d['summary'].get('last') == R.last_session(dt.datetime.now(dt.timezone.utc)).isoformat()
     except Exception:
         return False
+
+
+def day_rows(D, uni, spy, day, gate):
+    """ผลคัดกรองของหุ้นทุกตัวหลังราคาปิดของวัน day (ยังไม่ดูวันประกาศงบ)"""
+    G = R.GATE; spy6 = spy.ret(126, spy.at(day)); rows = []
+    for s, u in uni.items():
+        z = D.get(s); i = z.at(day) if z else None
+        if i is None or i < 229:
+            continue
+        x = z.stats(i); c, a = x['close'], x['atr']
+        if not (x['sma200'] and x['sma200p'] and a and x['ret6'] is not None and x['hi50']):
+            continue
+        cond = {'c_in': bool(u['in']), 'c_liq': c >= G['min_price'] and x['adv'] >= G['min_adv'], 'c_align': c > x['sma50'] > x['sma200'],
+                'c_rising': x['sma200'] > x['sma200p'], 'c_near_hi': c >= G['near_hi'] * x['hi52'], 'c_rs': x['ret6'] > spy6}
+        g2 = all(cond.values()); brk = c > x['hi50']
+        lim, sd = c + R.NEW['limit_atr'] * a, R.NEW['stop_atr'] * a
+        rows.append(dict({'sym': s, 'name': u['n'], 'sector': SEC_TH.get(u['s'], u['s'] or 'อื่นๆ'), 'close': r2(c), 'chg': r2(x['chg'], 4),
+                          'sma50': r2(x['sma50']), 'sma200': r2(x['sma200']), 'slope200': r2(x['sma200'] / x['sma200p'] - 1, 4),
+                          'hi52': r2(x['hi52']), 'from_hi': r2(c / x['hi52'] - 1, 4), 'ret6': r2(x['ret6'], 4), 'atr': r2(a, 3),
+                          'atr_pct': r2(a / c, 4), 'adv_m': r2(x['adv'] / 1e6, 1), 'hi50': r2(x['hi50']), 'hi50_date': x['hi50_date'],
+                          'to_hi50': r2(c / x['hi50'] - 1, 4), 'volx': r2(x['volx']), 'g2': g2, 'brk': brk,
+                          'c_vol': x['volx'] is not None and x['volx'] >= G['vol_min'], 'limit': r2(lim), 'stop_dist': r2(sd),
+                          'stop_at_limit': r2(lim - sd), '_c': c, '_a': a, '_r6': x['ret6']}, **cond))
+    vals = sorted(r['_r6'] for r in rows if r['c_in'])
+    for r in rows:
+        r['rs'] = round(100 * sum(v <= r['_r6'] for v in vals) / len(vals)) if vals else None
+        block = []
+        if r['brk'] and r['g2']:
+            if not gate: block.append('ประตูตลาดปิด')
+            if r['_a'] * R.NEW['stop_atr'] > G['max_stop'] * r['_c']: block.append('เหวี่ยงเกิน 10%')
+            if not r['c_vol']: block.append(f"ปริมาณซื้อขายวันทะลุต่ำกว่า {G['vol_min']} เท่าของค่าเฉลี่ย")
+        r['_block'] = block
+    return rows
+
+
+def signals_of(rows):   # สัญญาณเรียงจากแรงที่สุด ในรูปที่เครื่องจำลองพอร์ตใช้
+    return [{'sym': r['sym'], 'sec': r['sector'], 'c': r['_c'], 'atr': r['_a']}
+            for r in sorted((r for r in rows if r['g2'] and r['brk'] and not r['_block']), key=lambda r: -r['_r6'])]
+
+
+def read_json(p, fb):
+    try:
+        return json.loads(p.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return fb
+
+
+def write_json(p, x, **kw):
+    tmp = p.with_suffix('.tmp')
+    tmp.write_text(json.dumps(x, ensure_ascii=False, separators=(',', ':'), allow_nan=False, **kw), encoding='utf-8')
+    tmp.replace(p)
 
 
 def main():
@@ -409,7 +448,10 @@ def main():
         log('ข้อมูลล่าสุดแล้ว ไม่ต้องคำนวณซ้ำ')
         return
     run_at = dt.datetime.now(dt.timezone.utc)
-    uni = universe()
+    data = OUT.parent; data.mkdir(parents=True, exist_ok=True)
+    uni = LI.load(get, log, mock=bool(MOCK))
+    if not MOCK:
+        LI.fill_info(uni, log)
     etf_syms = [e[0] for e in ETFS]
     start = (run_at - dt.timedelta(days=LOOKBACK_DAYS)).strftime('%Y-%m-%d')
     B = download(sorted(set(uni) | set(etf_syms)), start)
@@ -419,11 +461,9 @@ def main():
         raise SystemExit('ไม่มีข้อมูล SPY พอคำนวณ ยกเลิกรอบนี้')
     spy = D['SPY']; last = spy.d[-1]; L = spy.n - 1; today = dt.date.fromisoformat(last)
     gs = gate_series(spy)
-    gate = gs[-1] if gs[-1] is not None else spy.c[L] > spy.sma(200)
+    gate = bool(gs[-1] if gs[-1] is not None else spy.c[L] > spy.sma(200))
     gate_from = next((spy.d[i] for i in range(L, -1, -1) if week_end(spy, i)), last)
-    sp_st = spy.stats(); spy6 = sp_st['ret6']; slope_down = sp_st['sma200'] < sp_st['sma200p']
-    k_now = 4 if gate else 2
-    short_on = (not gate) and slope_down
+    next_check = R.next_gate_check(last)
 
     market = []
     for s in ['SPY', 'QQQ', 'IWM']:
@@ -433,66 +473,56 @@ def main():
                            'sma200': r2(x['sma200']), 'above200': x['close'] > x['sma200'],
                            'gap200': r2(x['close'] / x['sma200'] - 1, 4), 'slope200': r2(x['sma200'] / x['sma200p'] - 1, 4),
                            'ret6': r2(x['ret6'], 4), 'gate': gate if s == 'SPY' else None,
-                           'gate_from': gate_from if s == 'SPY' else None, 'k': k_now if s == 'SPY' else None,
-                           'short_on': short_on if s == 'SPY' else None, 'last': last})
+                           'gate_from': gate_from if s == 'SPY' else None, 'last': last})
     chart = [{'date': spy.d[i], 'close': r2(spy.c[i]), 'sma200': r2(spy.sma(200, i)), 'sma50': r2(spy.sma(50, i)),
               'gate': gs[i]} for i in range(max(0, L - 259), L + 1)]
 
-    rows = []
-    for s, (name, sec) in uni.items():
-        if s not in D or D[s].n < 230 or D[s].d[-1] != last:
-            continue
-        x = D[s].stats(); c = x['close']; a = x['atr']
-        if not (x['sma200'] and x['sma200p'] and a and x['ret6'] is not None):
-            continue
-        cond = {'liq': c >= 10 and x['adv'] >= 20e6, 'align': c > x['sma50'] > x['sma200'],
-                'rising': x['sma200'] > x['sma200p'], 'near_hi': c >= 0.75 * x['hi52'], 'rs': x['ret6'] > spy6}
-        g2 = all(cond.values()); brk = x['hi50'] is not None and c > x['hi50']
-        sc = {'liq': c >= 10 and x['adv'] >= 50e6, 'align': c < x['sma50'] < x['sma200'],
-              'falling': x['sma200'] < x['sma200p'], 'weak': x['ret6'] < spy6}
-        s_ok = all(sc.values()); s_brk = x['lo50'] is not None and c < x['lo50']
-        rows.append({'sym': s, 'name': name, 'sector': SEC_TH.get(sec, sec or 'อื่นๆ'), 'close': r2(c), 'chg': r2(x['chg'], 4),
-                     'sma50': r2(x['sma50']), 'sma200': r2(x['sma200']), 'slope200': r2(x['sma200'] / x['sma200p'] - 1, 4),
-                     'hi52': r2(x['hi52']), 'from_hi': r2(c / x['hi52'] - 1, 4), 'ret6': r2(x['ret6'], 4),
-                     'atr': r2(a, 3), 'atr_pct': r2(a / c, 4), 'adv_m': r2(x['adv'] / 1e6, 1), 'hi50': r2(x['hi50']),
-                     'lo50': r2(x['lo50']), 'hi50_date': x['hi50_date'], 'to_hi50': r2(c / x['hi50'] - 1, 4) if x['hi50'] else None, 'volx': r2(x['volx']),
-                     'c_liq': cond['liq'], 'c_align': cond['align'], 'c_rising': cond['rising'], 'c_near_hi': cond['near_hi'],
-                     'c_rs': cond['rs'], 'g2': g2, 'brk': brk, 's_ok': s_ok, 's_brk': s_brk,
-                     'c_vol': x['volx'] is not None and x['volx'] >= VOL_MIN,
-                     'limit': r2(c + 0.5 * a), 'stop_dist': r2(2 * a), 'stop_at_limit': r2(c + 0.5 * a - 2 * a),
-                     's_limit': r2(c - 0.5 * a), 's_stop_at_limit': r2(c - 0.5 * a + 2 * a)})
-    vals = sorted(r['ret6'] for r in rows)
-    for r in rows:
-        r['rs'] = round(100 * sum(v <= r['ret6'] for v in vals) / len(vals))
-
-    # วันประกาศงบ: Nasdaq ครอบคลุมทุกตัว ถ้าใช้ไม่ได้ ถาม Yahoo เฉพาะหุ้นที่ผ่านประตูหุ้นหรือเข้าเงื่อนไขชอร์ต
+    rows = day_rows(D, uni, spy, last, gate)
+    # วันประกาศงบ: Nasdaq ครอบคลุมทุกตัว ถ้าใช้ไม่ได้ ถาม Yahoo เฉพาะหุ้นที่ผ่านประตูหุ้น
     E, known, earn_src = {}, set(), ''
     if not MOCK:
         try:
-            E, ok = earnings_nasdaq(today)
-            if ok:
+            E, okn = earnings_nasdaq(today)
+            if okn:
                 known, earn_src = {r['sym'] for r in rows}, 'nasdaq'
         except Exception as e:
             log('[earnings] nasdaq ใช้ไม่ได้:', type(e).__name__)
         if not earn_src:
-            cand = [r['sym'] for r in sorted(rows, key=lambda r: -r['rs']) if r['g2'] or (short_on and r['s_ok'])]
+            cand = [r['sym'] for r in sorted(rows, key=lambda r: (not r['brk'], -r['rs'])) if r['g2']]
             E, known = earnings_yahoo(cand, today)
             earn_src = 'yahoo' if known else ''
+    todays = signals_of(rows)                # สัญญาณก่อนตัดหุ้นที่ใกล้ประกาศงบ (ผลทดสอบย้อนหลังไม่มีข้อมูลงบ พอร์ตเงาจึงใช้ชุดเดียวกัน)
+    vol_only = [f"ปริมาณซื้อขายวันทะลุต่ำกว่า {VOL_MIN} เท่าของค่าเฉลี่ย"]
     for r in rows:
-        ed = E.get(r['sym'])
+        ed = E.get(r['sym']); block = r.pop('_block')
         r['earn'] = ed or ''
         r['earn_days'] = wdays(today, dt.date.fromisoformat(ed)) if ed else None
         r['earn_known'] = r['sym'] in known
-        block = []
-        if r['brk'] and r['g2']:
-            if not gate: block.append('ประตูตลาดปิด')
-            if r['atr_pct'] * 2 > 0.10: block.append('เหวี่ยงเกิน 10%')
-            if not r['c_vol']: block.append(f'ปริมาณซื้อขายวันทะลุต่ำกว่า {VOL_MIN} เท่าของค่าเฉลี่ย')
-            if r['earn_days'] is not None and r['earn_days'] <= 5: block.append('ใกล้ประกาศงบ')
+        r['vol_wait'] = bool(r['g2'] and r['brk'] and block == vol_only and (r['volx'] or 0) >= 0.95)   # ขาดแค่ปริมาณ ตรวจซ้ำก่อนตลาดเปิด
+        if r['brk'] and r['g2'] and r['earn_days'] is not None and r['earn_days'] <= R.GATE['earn_days']:
+            block.append('ใกล้ประกาศงบ')
         r['block'] = ' / '.join(block)
         r['sig'] = r['g2'] and r['brk'] and not block
-        r['s_sig'] = r['s_ok'] and r['s_brk'] and short_on and not (r['earn_days'] is not None and r['earn_days'] <= 10)
     rows.sort(key=lambda r: (-r['g2'], -r['ret6']))
+
+    # สัญญาณรายวันย้อนหลัง: เติมวันที่ขาด แล้วเขียนทับของวันล่าสุด (รอบตรวจซ้ำได้ปริมาณซื้อขายที่ครบกว่า)
+    lp = data / 'signals.json'; slog = read_json(lp, {}) if not MOCK else {}
+    for i in range(max(230, L - LOG_N + 1), L + 1):
+        d = spy.d[i]
+        if d == last:
+            rs_, g = [r for r in rows if r['g2'] and r['brk'] and r['c_vol'] and 'เหวี่ยง' not in r['block']], gate
+        elif d in slog:
+            continue
+        else:
+            g = bool(gs[i]); rs_ = [r for r in day_rows(D, uni, spy, d, True) if r['g2'] and r['brk'] and not r['_block']]
+        slog[d] = {'g': g, 'p': [[r['sym'], r['limit']] for r in sorted(rs_, key=lambda r: -r['ret6'])]}
+        near = [r['sym'] for r in rs_ if 'ใกล้ประกาศงบ' in r.get('block', '')]
+        if near:
+            slog[d]['e'] = near
+    slog = {d: slog[d] for d in sorted(slog)[-LOG_N:]}
+    for r in rows:
+        for k in ('_c', '_a', '_r6'):
+            r.pop(k, None)
 
     etf = []
     for s, cat, name in ETFS:
@@ -510,15 +540,18 @@ def main():
                     'atr': r2(x['atr'], 3), 'atr_pct': r2(x['atr'] / c, 4) if x['atr'] else None, 'volx': r2(x['volx'])})
     ex = {e['sym']: e for e in etf}
     models = []
+
+    def trend_row(mid, group, s):
+        e = ex[s]
+        models.append({'id': mid, 'group': group, 'asset': s, 'signal': e['m10'], 'hold': s if e['m10'] else 'SGOV',
+                       'line': e['m10_line'], 'asof': e['m10_asof'], 'ret12': e['ret12']})
     if 'SPY' in ex:
-        e = ex['SPY']
-        models.append({'id': 'core', 'group': 'แบบที่หนึ่ง', 'asset': 'SPY', 'signal': e['m10'],
-                       'hold': 'SPY' if e['m10'] else 'SGOV', 'line': e['m10_line'], 'asof': e['m10_asof'], 'ret12': e['ret12']})
+        trend_row('core', 'แบบที่หนึ่ง', 'SPY')
     for s in GTAA:
         if s in ex:
-            e = ex[s]
-            models.append({'id': 'gtaa_' + s, 'group': 'แบบที่สอง', 'asset': s, 'signal': e['m10'],
-                           'hold': s if e['m10'] else 'SGOV', 'line': e['m10_line'], 'asof': e['m10_asof'], 'ret12': e['ret12']})
+            trend_row('gtaa_' + s, 'แบบที่สอง', s)
+    if 'GLD' in ex:
+        trend_row('gold_GLD', 'ทอง', 'GLD')
     if all(s in D for s in ['SPY', 'VEU', 'BIL']):
         mm = {s: D[s].month_ends() for s in ['SPY', 'VEU', 'BIL']}
         r12 = {s: (mm[s][-1][1] / mm[s][-13][1] - 1) if len(mm[s]) >= 13 else None for s in mm}
@@ -528,74 +561,71 @@ def main():
                 models.append({'id': 'gem_' + s, 'group': 'แบบที่สาม', 'asset': s, 'signal': hold == s,
                                'hold': hold, 'line': None, 'asof': mm[s][-1][0], 'ret12': r2(r12[s], 4)})
 
-    # ข้อมูลย้อนหลังสั้นๆ ให้ Claude เลื่อนเชือกของหุ้นที่ถืออยู่ [ราคาปิด, ATR, สูงสุด, ต่ำสุด] ต่อวัน
+    # พอร์ตเงา: กฎใหม่และกฎเดิม เดินคู่กันทีละวัน
+    import shadow as SH
+    sp_ = data / 'shadow.json'
+    shadow = SH.update(read_json(sp_, None), D, spy, gs,
+                       lambda d, g: todays if d == last else signals_of(day_rows(D, uni, spy, d, g)), last, log)
+
+    # ข้อมูลย้อนหลังให้ Claude คำนวณเชือกของหุ้นที่ถืออยู่ [ราคาปิด, ATR, สูงสุด, ต่ำสุด] ต่อวัน
     tdates = spy.d[-TRACK_N:]
     track = {}
     for s, z in D.items():
-        pos = {z.d[i]: i for i in range(max(0, z.n - TRACK_N - 10), z.n)}
         arr = []
         for d in tdates:
-            i = pos.get(d)
-            a = z.atr(i) if i is not None else None
+            i = z.at(d); a = z.atr(i) if i is not None else None
             arr.append(None if i is None or a is None else [r2(z.c[i], 3), r2(a, 3), r2(z.h[i], 3), r2(z.l[i], 3)])
         track[s] = arr
 
-    # ประวัติ 6 เดือนสำหรับกราฟหุ้นรายตัว: [ราคาปิด, เส้น 50 วัน, เส้น 200 วัน] เรียงตามวันของ SPY
+    # ประวัติหนึ่งปีสำหรับกราฟหุ้นรายตัว: [ราคาปิด, เส้น 50 วัน, เส้น 200 วัน] เรียงตามวันของ SPY
     hdates = spy.d[-HIST_N:]
     hist, hl = {}, {}
     for s, z in D.items():
         if z.n < 200:
             continue
-        pos = {z.d[i]: i for i in range(max(0, z.n - HIST_N - 10), z.n)}
-        c, m50, m200 = [], [], []
-        for d in hdates:
-            i = pos.get(d)
-            c.append(r2(z.c[i]) if i is not None else None)
-            m50.append(r2(z.sma(50, i)) if i is not None else None)
-            m200.append(r2(z.sma(200, i)) if i is not None else None)
-        hist[s] = [c, m50, m200]
-        hh, ll = [], []
-        for d in hdates[-HL_N:]:
-            i = pos.get(d)
-            hh.append(r2(z.h[i]) if i is not None else None)
-            ll.append(r2(z.l[i]) if i is not None else None)
-        hl[s] = [hh, ll]
+        ii = [z.at(d) for d in hdates]
+        hist[s] = [[r2(z.c[i]) if i is not None else None for i in ii], [r2(z.sma(50, i)) if i is not None else None for i in ii],
+                   [r2(z.sma(200, i)) if i is not None else None for i in ii]]
+        hl[s] = [[r2(z.h[i]) if i is not None else None for i in ii[-HL_N:]], [r2(z.l[i]) if i is not None else None for i in ii[-HL_N:]]]
 
     computed = run_at.isoformat(timespec='seconds')
+    # ปริมาณซื้อขายของ Yahoo ครบจริงในเช้าวันถัดไปตามเวลาสหรัฐ
+    final = run_at.astimezone(ET) >= dt.datetime.combine(today + dt.timedelta(days=1), dt.time(6), ET)
+    cut = tdates[0]
+    code = lambda n: {'label': n + ' (GitHub)', 'value': (ROOT / n).read_text(encoding='utf-8'), 'type': 'code', 'lang': 'python'}
     meta = [{'label': 'ราคา', 'value': 'Yahoo Finance ผ่าน yfinance ราคารายวันปรับเงินปันผลและแตกพาร์แล้ว'},
-            {'label': 'รายชื่อหุ้น', 'value': 'S&P 500 จาก github.com/datasets/s-and-p-500-companies + Nasdaq-100 ณ 30 พ.ย. 2026'},
+            {'label': 'รายชื่อหุ้น', 'value': 'S&P 500 และ Nasdaq-100 ของวันนั้น ดึงใหม่ทุกวัน (ที่มาอยู่ใน lists.py)'},
             {'label': 'วันประกาศงบ', 'value': {'nasdaq': f'ปฏิทินงบ Nasdaq {EARN_WINDOW} วันทำการข้างหน้า',
-                                               'yahoo': f'Yahoo Finance เฉพาะหุ้นที่ใกล้ออกสัญญาณ {EARN_WINDOW} วันทำการข้างหน้า'}
+                                               'yahoo': f'Yahoo Finance เฉพาะหุ้นที่ผ่านประตูหุ้น {EARN_WINDOW} วันทำการข้างหน้า'}
                                               .get(earn_src, 'ดึงไม่ได้ในรอบนี้ ตรวจเองก่อนส่งคำสั่ง')},
             {'label': 'ราคาปิดล่าสุด', 'value': last}, {'label': 'คำนวณเมื่อ', 'value': computed},
-            {'label': 'โค้ด', 'value': 'github.com/obsidianonly/three-gates'},
-            {'label': 'screen.py (GitHub)', 'value': Path(__file__).read_text(encoding='utf-8'), 'type': 'code', 'lang': 'python'}]
+            {'label': 'โค้ด', 'value': 'github.com/obsidianonly/three-gates'}, code('screen.py'), code('rules.py')]
+    active = [r for r in rows if r['c_in']]
+    pick = lambda r: {k: r[k] for k in ('id', 'name', 'stop_atr', 'k_open', 'limit_atr', 'size', 'max_pos', 'max_sec', 'pause_dd', 'pause_days')}
     res = {'version': VERSION, 'meta': meta, 'market': market, 'spy': chart, 'stocks': rows, 'etfs': etf, 'models': models,
+           'rules': {'new': pick(R.NEW), 'new10': pick(R.NEW10), 'gate': R.GATE, 'cost': R.COST, 'plans': R.PLANS, 'multi': R.MULTI, 'band': R.BAND},
+           'siglog': slog, 'splits': {s: v for s, v in SPLITS.items() if v[-1][0] >= hdates[0]}, 'shadow': SH.public(shadow),
            'track': {'dates': tdates, 'fields': ['close', 'atr', 'high', 'low'], 'data': track},
-           'summary': {'last': last, 'computed': computed, 'gate': gate, 'gate_from': gate_from, 'k': k_now,
-                       'short_on': short_on, 'spy_above50': spy.c[L] > spy.sma(50),
-                       'n_g2': sum(r['g2'] for r in rows), 'signals': [r['sym'] for r in rows if r['sig']],
+           'summary': {'last': last, 'computed': computed, 'final': final, 'gate': gate, 'gate_from': gate_from,
+                       'next_check': next_check.isoformat(), 'next_session': R.next_day(today).isoformat(), 'k': R.NEW['k_open'],
+                       'spy_above50': spy.c[L] > spy.sma(50), 'n_g2': sum(r['g2'] for r in rows), 'signals': [r['sym'] for r in rows if r['sig']],
                        'blocked': [r['sym'] for r in rows if r['g2'] and r['brk'] and r['block']],
-                       'short_signals': [r['sym'] for r in rows if r['s_sig']], 'universe': len(rows),
-                       'missing': sorted(set(uni) - set(D)), 'earnings': bool(earn_src), 'earnings_src': earn_src,
+                       'vol_wait': [r['sym'] for r in rows if r['vol_wait']], 'universe': len(active),
+                       'missing': sorted(s for s, u in uni.items() if u['in'] and s not in D), 'earnings': bool(earn_src), 'earnings_src': earn_src,
                        'earnings_window': EARN_WINDOW, 'vol_min': VOL_MIN}}
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    hout = OUT.parent / 'hist.json'
-    htmp = hout.with_suffix('.tmp')
     hmeta = [{'label': 'ราคา', 'value': 'Yahoo Finance ผ่าน yfinance ราคารายวันปรับเงินปันผลและแตกพาร์แล้ว'},
              {'label': 'ช่วงเวลา', 'value': f'{HIST_N} วันทำการล่าสุด ถึงราคาปิด {last}'},
-             {'label': 'คำนวณเมื่อ', 'value': computed},
-             meta[-1]]
+             {'label': 'คำนวณเมื่อ', 'value': computed}, code('screen.py')]
     # ชื่อ series (ไม่ใช่ data) เพื่อให้แดชบอร์ดอ่านทั้งไฟล์ตามที่เป็น ไม่ตีความเป็นตาราง
-    htmp.write_text(json.dumps({'version': VERSION, 'last': last, 'dates': hdates, 'fields': ['close', 'sma50', 'sma200'],
-                                'series': hist, 'hl_from': len(hdates) - len(hdates[-HL_N:]), 'hl': hl, 'meta': hmeta}, ensure_ascii=False, separators=(',', ':'), allow_nan=False),
-                    encoding='utf-8')
-    htmp.replace(hout)
-    tmp = OUT.with_suffix('.tmp')
-    tmp.write_text(json.dumps(res, ensure_ascii=False, separators=(',', ':'), allow_nan=False), encoding='utf-8')
-    tmp.replace(OUT)
+    write_json(data / 'hist.json', {'version': VERSION, 'last': last, 'dates': hdates, 'fields': ['close', 'sma50', 'sma200'],
+                                    'series': hist, 'hl_from': len(hdates) - len(hdates[-HL_N:]), 'hl': hl, 'meta': hmeta})
+    write_json(sp_, shadow); write_json(lp, slog)
+    if not MOCK:
+        # หุ้นที่ออกจากดัชนีแล้วและไม่มีราคาแล้ว (ถูกซื้อกิจการหรือล้มละลาย) เลิกติดตาม
+        LI.save({s: u for s, u in uni.items() if u['in'] or s in D})
+    write_json(OUT, res)
     log(json.dumps({k: v for k, v in res['summary'].items() if k != 'missing'}, ensure_ascii=False))
-    log(f'ขาดข้อมูล {len(res["summary"]["missing"])} ตัว  ขนาดไฟล์ {OUT.stat().st_size // 1024} KB  ประวัติ {hout.stat().st_size // 1024} KB')
+    log(f'ขาดข้อมูล {res["summary"]["missing"]}  ขนาดไฟล์ {OUT.stat().st_size // 1024} KB  ประวัติ {(data / "hist.json").stat().st_size // 1024} KB')
 
 
 if __name__ == '__main__':

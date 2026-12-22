@@ -2,14 +2,16 @@ name: daily-screen
 
 on:
   schedule:
-    # 22:17 UTC Mon-Fri = 05:17 Bangkok Tue-Sat, after the US close
+    # หลังตลาดสหรัฐปิด 21:00 UTC (ฤดูหนาว) 20:00 UTC (ฤดูร้อน) GitHub มักเริ่มงานช้ากว่าเวลาที่ตั้งหลายชั่วโมง
+    # จึงตั้งไว้หลายรอบ รอบที่ข้อมูลล่าสุดแล้วจะข้ามเอง และงานเช้าของ Claude สั่งรันเองได้ถ้ายังไม่มีใครรัน
+    - cron: "35 21 * * 1-5"
     - cron: "17 22 * * 1-5"
-    # backup run 23:47 UTC = 06:47 Bangkok; skips itself when the first run already succeeded
+    - cron: "5 23 * * 1-5"
     - cron: "47 23 * * 1-5"
   workflow_dispatch:
     inputs:
       force:
-        description: "Recompute even if the data is already current"
+        description: "คำนวณใหม่แม้ข้อมูลล่าสุดแล้ว (รอบตรวจซ้ำก่อนตลาดเปิด ได้ปริมาณซื้อขายที่ครบกว่า)"
         type: boolean
         default: false
 
@@ -43,7 +45,7 @@ jobs:
           if git diff --staged --quiet; then
             echo "no changes"
           else
-            git commit -m "data: screen $(date -u +%Y-%m-%d)"
-            git pull --rebase origin main
-            git push
+            git commit -m "data: screen $(date -u +%Y-%m-%dT%H:%M)"
+            git pull --rebase origin "$GITHUB_REF_NAME"
+            git push origin "HEAD:$GITHUB_REF_NAME"
           fi

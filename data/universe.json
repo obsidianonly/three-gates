@@ -1,0 +1,3116 @@
+{
+"A": {
+"in": true,
+"n": "Agilent Technologies",
+"ndx": false,
+"s": "Health Care"
+},
+"AAPL": {
+"in": true,
+"n": "Apple Inc.",
+"ndx": true,
+"s": "Information Technology"
+},
+"ABBV": {
+"in": true,
+"n": "AbbVie",
+"ndx": false,
+"s": "Health Care"
+},
+"ABNB": {
+"in": true,
+"n": "Airbnb",
+"ndx": true,
+"s": "Consumer Discretionary"
+},
+"ABT": {
+"in": true,
+"n": "Abbott Laboratories",
+"ndx": false,
+"s": "Health Care"
+},
+"ACGL": {
+"in": true,
+"n": "Arch Capital Group",
+"ndx": false,
+"s": "Financials"
+},
+"ACN": {
+"in": true,
+"n": "Accenture",
+"ndx": false,
+"s": "Information Technology"
+},
+"ADBE": {
+"in": true,
+"n": "Adobe Inc.",
+"ndx": true,
+"s": "Information Technology"
+},
+"ADI": {
+"in": true,
+"n": "Analog Devices",
+"ndx": true,
+"s": "Information Technology"
+},
+"ADM": {
+"in": true,
+"n": "Archer Daniels Midland",
+"ndx": false,
+"s": "Consumer Staples"
+},
+"ADP": {
+"in": true,
+"n": "Automatic Data Processing",
+"ndx": true,
+"s": "Industrials"
+},
+"ADSK": {
+"in": true,
+"n": "Autodesk",
+"ndx": true,
+"s": "Information Technology"
+},
+"AEE": {
+"in": true,
+"n": "Ameren",
+"ndx": false,
+"s": "Utilities"
+},
+"AEP": {
+"in": true,
+"n": "American Electric Power",
+"ndx": true,
+"s": "Utilities"
+},
+"AFL": {
+"in": true,
+"n": "Aflac",
+"ndx": false,
+"s": "Financials"
+},
+"AIG": {
+"in": true,
+"n": "American International Group",
+"ndx": false,
+"s": "Financials"
+},
+"AIZ": {
+"in": true,
+"n": "Assurant",
+"ndx": false,
+"s": "Financials"
+},
+"AJG": {
+"in": true,
+"n": "Arthur J. Gallagher & Co.",
+"ndx": false,
+"s": "Financials"
+},
+"AKAM": {
+"in": true,
+"n": "Akamai Technologies",
+"ndx": false,
+"s": "Information Technology"
+},
+"ALAB": {
+"in": true,
+"n": "ALAB",
+"ndx": true,
+"s": "Information Technology"
+},
+"ALB": {
+"in": true,
+"n": "Albemarle Corporation",
+"ndx": false,
+"s": "Materials"
+},
+"ALGN": {
+"in": true,
+"n": "Align Technology",
+"ndx": false,
+"s": "Health Care"
+},
+"ALL": {
+"in": true,
+"n": "Allstate",
+"ndx": false,
+"s": "Financials"
+},
+"ALLE": {
+"in": true,
+"n": "Allegion",
+"ndx": false,
+"s": "Industrials"
+},
+"ALNY": {
+"in": true,
+"n": "ALNY",
+"ndx": true,
+"s": "Health Care"
+},
+"AMAT": {
+"in": true,
+"n": "Applied Materials",
+"ndx": true,
+"s": "Information Technology"
+},
+"AMCR": {
+"in": true,
+"n": "Amcor",
+"ndx": false,
+"s": "Materials"
+},
+"AMD": {
+"in": true,
+"n": "Advanced Micro Devices",
+"ndx": true,
+"s": "Information Technology"
+},
+"AME": {
+"in": true,
+"n": "Ametek",
+"ndx": false,
+"s": "Industrials"
+},
+"AMGN": {
+"in": true,
+"n": "Amgen",
+"ndx": true,
+"s": "Health Care"
+},
+"AMP": {
+"in": true,
+"n": "Ameriprise Financial",
+"ndx": false,
+"s": "Financials"
+},
+"AMT": {
+"in": true,
+"n": "American Tower",
+"ndx": false,
+"s": "Real Estate"
+},
+"AMZN": {
+"in": true,
+"n": "Amazon",
+"ndx": true,
+"s": "Consumer Discretionary"
+},
+"ANET": {
+"in": true,
+"n": "Arista Networks",
+"ndx": false,
+"s": "Information Technology"
+},
+"AON": {
+"in": true,
+"n": "Aon plc",
+"ndx": false,
+"s": "Financials"
+},
+"AOS": {
+"in": true,
+"n": "A. O. Smith",
+"ndx": false,
+"s": "Industrials"
+},
+"APA": {
+"in": true,
+"n": "APA Corporation",
+"ndx": false,
+"s": "Energy"
+},
+"APD": {
+"in": true,
+"n": "Air Products",
+"ndx": false,
+"s": "Materials"
+},
+"APH": {
+"in": true,
+"n": "Amphenol",
+"ndx": false,
+"s": "Information Technology"
+},
+"APO": {
+"in": true,
+"n": "Apollo Global Management",
+"ndx": false,
+"s": "Financials"
+},
+"APP": {
+"in": true,
+"n": "AppLovin",
+"ndx": true,
+"s": "Communication Services"
+},
+"APTV": {
+"in": true,
+"n": "Aptiv",
+"ndx": false,
+"s": "Consumer Discretionary"
+},
+"ARE": {
+"in": true,
+"n": "Alexandria Real Estate Equities",
+"ndx": false,
+"s": "Real Estate"
+},
+"ARES": {
+"in": true,
+"n": "Ares Management",
+"ndx": false,
+"s": "Financials"
+},
+"ARM": {
+"in": true,
+"n": "ARM",
+"ndx": true,
+"s": "Information Technology"
+},
+"ASML": {
+"in": true,
+"n": "ASML",
+"ndx": true,
+"s": "Information Technology"
+},
+"ATO": {
+"in": true,
+"n": "Atmos Energy",
+"ndx": false,
+"s": "Utilities"
+},
+"AVGO": {
+"in": true,
+"n": "Broadcom",
+"ndx": true,
+"s": "Information Technology"
+},
+"AVY": {
+"in": true,
+"n": "Avery Dennison",
+"ndx": false,
+"s": "Materials"
+},
+"AWK": {
+"in": true,
+"n": "American Water Works",
+"ndx": false,
+"s": "Utilities"
+},
+"AXON": {
+"in": true,
+"n": "Axon Enterprise",
+"ndx": true,
+"s": "Industrials"
+},
+"AXP": {
+"in": true,
+"n": "American Express",
+"ndx": false,
+"s": "Financials"
+},
+"AZO": {
+"in": true,
+"n": "AutoZone",
+"ndx": false,
+"s": "Consumer Discretionary"
+},
+"BA": {
+"in": true,
+"n": "Boeing",
+"ndx": false,
+"s": "Industrials"
+},
+"BAC": {
+"in": true,
+"n": "Bank of America",
+"ndx": false,
+"s": "Financials"
+},
+"BALL": {
+"in": true,
+"n": "Ball Corporation",
+"ndx": false,
+"s": "Materials"
+},
+"BAX": {
+"in": true,
+"n": "Baxter International",
+"ndx": false,
+"s": "Health Care"
+},
+"BBY": {
+"in": true,
+"n": "Best Buy",
+"ndx": false,
+"s": "Consumer Discretionary"
+},
+"BDX": {
+"in": true,
+"n": "Becton Dickinson",
+"ndx": false,
+"s": "Health Care"
+},
+"BE": {
+"in": true,
+"n": "Bloom Energy",
+"ndx": false,
+"s": "Industrials"
+},
+"BEN": {
+"in": true,
+"n": "Franklin Resources",
+"ndx": false,
+"s": "Financials"
+},
+"BF.B": {
+"in": true,
+"n": "Brown–Forman",
+"ndx": false,
+"s": "Consumer Staples"
+},
+"BG": {
+"in": true,
+"n": "Bunge Global",
+"ndx": false,
+"s": "Consumer Staples"
+},
+"BIIB": {
+"in": true,
+"n": "Biogen",
+"ndx": false,
+"s": "Health Care"
+},
+"BKNG": {
+"in": true,
+"n": "Booking Holdings",
+"ndx": true,
+"s": "Consumer Discretionary"
+},
+"BKR": {
+"in": true,
+"n": "Baker Hughes",
+"ndx": true,
+"s": "Energy"
+},
+"BLK": {
+"in": true,
+"n": "BlackRock",
+"ndx": false,
+"s": "Financials"
+},
+"BMY": {
+"in": true,
+"n": "Bristol Myers Squibb",
+"ndx": false,
+"s": "Health Care"
+},
+"BNY": {
+"in": true,
+"n": "BNY Mellon",
+"ndx": false,
+"s": "Financials"
+},
+"BR": {
+"in": true,
+"n": "Broadridge Financial Solutions",
+"ndx": false,
+"s": "Industrials"
+},
+"BRK.B": {
+"in": true,
+"n": "Berkshire Hathaway",
+"ndx": false,
+"s": "Financials"
+},
+"BRO": {
+"in": true,
+"n": "Brown & Brown",
+"ndx": false,
+"s": "Financials"
+},
+"BSX": {
+"in": true,
+"n": "Boston Scientific",
+"ndx": false,
+"s": "Health Care"
+},
+"BX": {
+"in": true,
+"n": "Blackstone Inc.",
+"ndx": false,
+"s": "Financials"
+},
+"BXP": {
+"in": true,
+"n": "BXP, Inc.",
+"ndx": false,
+"s": "Real Estate"
+},
+"C": {
+"in": true,
+"n": "Citigroup",
+"ndx": false,
+"s": "Financials"
+},
+"CAH": {
+"in": true,
+"n": "Cardinal Health",
+"ndx": false,
+"s": "Health Care"
+},
+"CARR": {
+"in": true,
+"n": "Carrier Global",
+"ndx": false,
+"s": "Industrials"
+},
+"CASY": {
+"in": true,
+"n": "Casey's",
+"ndx": false,
+"s": "Consumer Staples"
+},
+"CAT": {
+"in": true,
+"n": "Caterpillar Inc.",
+"ndx": false,
+"s": "Industrials"
+},
+"CB": {
+"in": true,
+"n": "Chubb Limited",
+"ndx": false,
+"s": "Financials"
+},
+"CBOE": {
+"in": true,
+"n": "Cboe Global Markets",
+"ndx": false,
+"s": "Financials"
+},
+"CBRE": {
+"in": true,
+"n": "CBRE Group",
+"ndx": false,
+"s": "Real Estate"
+},
+"CCEP": {
+"in": true,
+"n": "CCEP",
+"ndx": true,
+"s": "Consumer Staples"
+},
+"CCI": {
+"in": true,
+"n": "Crown Castle",
+"ndx": false,
+"s": "Real Estate"
+},
+"CCL": {
+"in": true,
+"n": "Carnival Corporation",
+"ndx": false,
+"s": "Consumer Discretionary"
+},
+"CDNS": {
+"in": true,
+"n": "Cadence Design Systems",
+"ndx": true,
+"s": "Information Technology"
+},
+"CDW": {
+"in": true,
+"n": "CDW Corporation",
+"ndx": false,
+"s": "Information Technology"
+},
+"CEG": {
+"in": true,
+"n": "Constellation Energy",
+"ndx": true,
+"s": "Utilities"
+},
+"CF": {
+"in": true,
+"n": "CF Industries",
+"ndx": false,
+"s": "Materials"
+},
+"CFG": {
+"in": true,
+"n": "Citizens Financial Group",
+"ndx": false,
+"s": "Financials"
+},
+"CHD": {
+"in": true,
+"n": "Church & Dwight",
+"ndx": false,
+"s": "Consumer Staples"
+},
+"CHRW": {
+"in": true,
+"n": "C.H. Robinson",
+"ndx": false,
+"s": "Industrials"
+},
+"CHTR": {
+"in": true,
+"n": "Charter Communications",
+"ndx": false,
+"s": "Communication Services"
+},
+"CI": {
+"in": true,
+"n": "Cigna",
+"ndx": false,
+"s": "Health Care"
+},
+"CIEN": {
+"in": true,
+"n": "Ciena",
+"ndx": false,
+"s": "Information Technology"
+},
+"CINF": {
+"in": true,
+"n": "Cincinnati Financial",
+"ndx": false,
+"s": "Financials"
+},
+"CL": {
+"in": true,
+"n": "Colgate-Palmolive",
+"ndx": false,
+"s": "Consumer Staples"
+},
+"CLX": {
+"in": true,
+"n": "Clorox",
+"ndx": false,
+"s": "Consumer Staples"
+},
+"CMCSA": {
+"in": true,
+"n": "Comcast",
+"ndx": true,
+"s": "Communication Services"
+},
+"CME": {
+"in": true,
+"n": "CME Group",
+"ndx": false,
+"s": "Financials"
+},
+"CMG": {
+"in": true,
+"n": "Chipotle Mexican Grill",
+"ndx": false,
+"s": "Consumer Discretionary"
+},
+"CMI": {
+"in": true,
+"n": "Cummins",
+"ndx": false,
+"s": "Industrials"
+},
+"CMS": {
+"in": true,
+"n": "CMS Energy",
+"ndx": false,
+"s": "Utilities"
+},
+"CNC": {
+"in": true,
+"n": "Centene Corporation",
+"ndx": false,
+"s": "Health Care"
+},
+"CNP": {
+"in": true,
+"n": "CenterPoint Energy",
+"ndx": false,
+"s": "Utilities"
+},
+"COF": {
+"in": true,
+"n": "Capital One",
+"ndx": false,
+"s": "Financials"
+},
+"COHR": {
+"in": true,
+"n": "Coherent Corp.",
+"ndx": false,
+"s": "Information Technology"
+},
+"COIN": {
+"in": true,
+"n": "Coinbase",
+"ndx": false,
+"s": "Financials"
+},
+"COO": {
+"in": true,
+"n": "Cooper Companies (The)",
+"ndx": false,
+"s": "Health Care"
+},
+"COP": {
+"in": true,
+"n": "ConocoPhillips",
+"ndx": false,
+"s": "Energy"
+},
+"COR": {
+"in": true,
+"n": "Cencora",
+"ndx": false,
+"s": "Health Care"
+},
+"COST": {
+"in": true,
+"n": "Costco",
+"ndx": true,
+"s": "Consumer Staples"
+},
+"CPAY": {
+"in": true,
+"n": "Corpay",
+"ndx": false,
+"s": "Financials"
+},
+"CPRT": {
+"in": true,
+"n": "Copart",
+"ndx": true,
+"s": "Industrials"
+},
+"CPT": {
+"in": true,
+"n": "Camden Property Trust",
+"ndx": false,
+"s": "Real Estate"
+},
+"CRH": {
+"in": true,
+"n": "CRH plc",
+"ndx": false,
+"s": "Materials"
+},
+"CRL": {
+"in": true,
+"n": "Charles River Laboratories",
+"ndx": false,
+"s": "Health Care"
+},
+"CRM": {
+"in": true,
+"n": "Salesforce",
+"ndx": false,
+"s": "Information Technology"
+},
+"CRWD": {
+"in": true,
+"n": "CrowdStrike",
+"ndx": true,
+"s": "Information Technology"
+},
+"CRWV": {
+"in": true,
+"n": "CRWV",
+"ndx": true,
+"s": "Information Technology"
+},
+"CSCO": {
+"in": true,
+"n": "Cisco",
+"ndx": true,
+"s": "Information Technology"
+},
+"CSGP": {
+"in": true,
+"n": "CoStar Group",
+"ndx": false,
+"s": "Real Estate"
+},
+"CSX": {
+"in": true,
+"n": "CSX Corporation",
+"ndx": true,
+"s": "Industrials"
+},
+"CTAS": {
+"in": true,
+"n": "Cintas",
+"ndx": true,
+"s": "Industrials"
+},
+"CTSH": {
+"in": true,
+"n": "Cognizant",
+"ndx": false,
+"s": "Information Technology"
+},
+"CVNA": {
+"in": true,
+"n": "Carvana",
+"ndx": false,
+"s": "Consumer Discretionary"
+},
+"CVS": {
+"in": true,
+"n": "CVS Health",
+"ndx": false,
+"s": "Health Care"
+},
+"CVX": {
+"in": true,
+"n": "Chevron Corporation",
+"ndx": false,
+"s": "Energy"
+},
+"D": {
+"in": true,
+"n": "Dominion Energy",
+"ndx": false,
+"s": "Utilities"
+},
+"DAL": {
+"in": true,
+"n": "Delta Air Lines",
+"ndx": false,
+"s": "Industrials"
+},
+"DASH": {
+"in": true,
+"n": "DoorDash",
+"ndx": true,
+"s": "Consumer Discretionary"
+},
+"DD": {
+"in": true,
+"n": "DuPont",
+"ndx": false,
+"s": "Industrials"
+},
+"DDOG": {
+"in": true,
+"n": "Datadog",
+"ndx": true,
+"s": "Information Technology"
+},
+"DE": {
+"in": true,
+"n": "Deere & Company",
+"ndx": false,
+"s": "Industrials"
+},
+"DECK": {
+"in": true,
+"n": "Deckers Brands",
+"ndx": false,
+"s": "Consumer Discretionary"
+},
+"DELL": {
+"in": true,
+"n": "Dell Technologies",
+"ndx": false,
+"s": "Information Technology"
+},
+"DG": {
+"in": true,
+"n": "Dollar General",
+"ndx": false,
+"s": "Consumer Staples"
+},
+"DGX": {
+"in": true,
+"n": "Quest Diagnostics",
+"ndx": false,
+"s": "Health Care"
+},
+"DHI": {
+"in": true,
+"n": "D. R. Horton",
+"ndx": false,
+"s": "Consumer Discretionary"
+},
+"DHR": {
+"in": true,
+"n": "Danaher Corporation",
+"ndx": false,
+"s": "Health Care"
+},
+"DIS": {
+"in": true,
+"n": "Walt Disney Company (The)",
+"ndx": false,
+"s": "Communication Services"
+},
+"DLR": {
+"in": true,
+"n": "Digital Realty",
+"ndx": false,
+"s": "Real Estate"
+},
+"DLTR": {
+"in": true,
+"n": "Dollar Tree",
+"ndx": false,
+"s": "Consumer Staples"
+},
+"DOC": {
+"in": true,
+"n": "Healthpeak Properties",
+"ndx": false,
+"s": "Real Estate"
+},
+"DOV": {
+"in": true,
+"n": "Dover Corporation",
+"ndx": false,
+"s": "Industrials"
+},
+"DOW": {
+"in": true,
+"n": "Dow Inc.",
+"ndx": false,
+"s": "Materials"
+},
+"DPZ": {
+"in": true,
+"n": "Domino's",
+"ndx": false,
+"s": "Consumer Discretionary"
+},
+"DRI": {
+"in": true,
+"n": "Darden Restaurants",
+"ndx": false,
+"s": "Consumer Discretionary"
+},
+"DTE": {
+"in": true,
+"n": "DTE Energy",
+"ndx": false,
+"s": "Utilities"
+},
+"DUK": {
+"in": true,
+"n": "Duke Energy",
+"ndx": false,
+"s": "Utilities"
+},
+"DVA": {
+"in": true,
+"n": "DaVita",
+"ndx": false,
+"s": "Health Care"
+},
+"DVN": {
+"in": true,
+"n": "Devon Energy",
+"ndx": false,
+"s": "Energy"
+},
+"DXCM": {
+"in": true,
+"n": "Dexcom",
+"ndx": true,
+"s": "Health Care"
+},
+"EA": {
+"in": true,
+"n": "EA",
+"ndx": true,
+"s": ""
+},
+"EBAY": {
+"in": true,
+"n": "eBay Inc.",
+"ndx": false,
+"s": "Consumer Discretionary"
+},
+"ECHO": {
+"in": true,
+"n": "EchoStar",
+"ndx": false,
+"s": "Communication Services"
+},
+"ECL": {
+"in": true,
+"n": "Ecolab",
+"ndx": false,
+"s": "Materials"
+},
+"ED": {
+"in": true,
+"n": "Consolidated Edison",
+"ndx": false,
+"s": "Utilities"
+},
+"EFX": {
+"in": true,
+"n": "Equifax",
+"ndx": false,
+"s": "Industrials"
+},
+"EG": {
+"in": true,
+"n": "Everest Group",
+"ndx": false,
+"s": "Financials"
+},
+"EIX": {
+"in": true,
+"n": "Edison International",
+"ndx": false,
+"s": "Utilities"
+},
+"EL": {
+"in": true,
+"n": "Estée Lauder Companies (The)",
+"ndx": false,
+"s": "Consumer Staples"
+},
+"ELV": {
+"in": true,
+"n": "Elevance Health",
+"ndx": false,
+"s": "Health Care"
+},
+"EME": {
+"in": true,
+"n": "Emcor",
+"ndx": false,
+"s": "Industrials"
+},
+"EMR": {
+"in": true,
+"n": "Emerson Electric",
+"ndx": false,
+"s": "Industrials"
+},
+"EOG": {
+"in": true,
+"n": "EOG Resources",
+"ndx": false,
+"s": "Energy"
+},
+"EQIX": {
+"in": true,
+"n": "Equinix",
+"ndx": false,
+"s": "Real Estate"
+},
+"EQT": {
+"in": true,
+"n": "EQT Corporation",
+"ndx": false,
+"s": "Energy"
+},
+"ERIE": {
+"in": true,
+"n": "Erie Indemnity",
+"ndx": false,
+"s": "Financials"
+},
+"ES": {
+"in": true,
+"n": "Eversource Energy",
+"ndx": false,
+"s": "Utilities"
+},
+"ESS": {
+"in": true,
+"n": "Essex Property Trust",
+"ndx": false,
+"s": "Real Estate"
+},
+"ETN": {
+"in": true,
+"n": "Eaton Corporation",
+"ndx": false,
+"s": "Industrials"
+},
+"ETR": {
+"in": true,
+"n": "Entergy",
+"ndx": false,
+"s": "Utilities"
+},
+"EVRG": {
+"in": true,
+"n": "Evergy",
+"ndx": false,
+"s": "Utilities"
+},
+"EW": {
+"in": true,
+"n": "Edwards Lifesciences",
+"ndx": false,
+"s": "Health Care"
+},
+"EXC": {
+"in": true,
+"n": "Exelon",
+"ndx": true,
+"s": "Utilities"
+},
+"EXE": {
+"in": true,
+"n": "Expand Energy",
+"ndx": false,
+"s": "Energy"
+},
+"EXPD": {
+"in": true,
+"n": "Expeditors International",
+"ndx": false,
+"s": "Industrials"
+},
+"EXPE": {
+"in": true,
+"n": "Expedia Group",
+"ndx": false,
+"s": "Consumer Discretionary"
+},
+"EXR": {
+"in": true,
+"n": "Extra Space Storage",
+"ndx": false,
+"s": "Real Estate"
+},
+"F": {
+"in": true,
+"n": "Ford Motor Company",
+"ndx": false,
+"s": "Consumer Discretionary"
+},
+"FANG": {
+"in": true,
+"n": "Diamondback Energy",
+"ndx": true,
+"s": "Energy"
+},
+"FAST": {
+"in": true,
+"n": "Fastenal",
+"ndx": true,
+"s": "Industrials"
+},
+"FCX": {
+"in": true,
+"n": "Freeport-McMoRan",
+"ndx": false,
+"s": "Materials"
+},
+"FDS": {
+"in": true,
+"n": "FactSet",
+"ndx": false,
+"s": "Financials"
+},
+"FDX": {
+"in": true,
+"n": "FedEx",
+"ndx": false,
+"s": "Industrials"
+},
+"FDXF": {
+"in": true,
+"n": "FedEx Freight",
+"ndx": false,
+"s": "Industrials"
+},
+"FE": {
+"in": true,
+"n": "FirstEnergy",
+"ndx": false,
+"s": "Utilities"
+},
+"FER": {
+"in": true,
+"n": "FER",
+"ndx": true,
+"s": "Industrials"
+},
+"FERG": {
+"in": true,
+"n": "Ferguson Enterprises",
+"ndx": false,
+"s": "Industrials"
+},
+"FFIV": {
+"in": true,
+"n": "F5, Inc.",
+"ndx": false,
+"s": "Information Technology"
+},
+"FICO": {
+"in": true,
+"n": "Fair Isaac",
+"ndx": false,
+"s": "Information Technology"
+},
+"FIS": {
+"in": true,
+"n": "Fidelity National Information Services",
+"ndx": false,
+"s": "Financials"
+},
+"FISV": {
+"in": true,
+"n": "Fiserv",
+"ndx": false,
+"s": "Financials"
+},
+"FITB": {
+"in": true,
+"n": "Fifth Third Bancorp",
+"ndx": false,
+"s": "Financials"
+},
+"FIX": {
+"in": true,
+"n": "Comfort Systems USA",
+"ndx": false,
+"s": "Industrials"
+},
+"FLEX": {
+"in": true,
+"n": "Flex Ltd.",
+"ndx": false,
+"s": "Information Technology"
+},
+"FOX": {
+"in": true,
+"n": "Fox Corporation (Class B)",
+"ndx": false,
+"s": "Communication Services"
+},
+"FOXA": {
+"in": true,
+"n": "Fox Corporation (Class A)",
+"ndx": false,
+"s": "Communication Services"
+},
+"FRT": {
+"in": true,
+"n": "Federal Realty Investment Trust",
+"ndx": false,
+"s": "Real Estate"
+},
+"FSLR": {
+"in": true,
+"n": "First Solar",
+"ndx": false,
+"s": "Information Technology"
+},
+"FTNT": {
+"in": true,
+"n": "Fortinet",
+"ndx": true,
+"s": "Information Technology"
+},
+"FTV": {
+"in": true,
+"n": "Fortive",
+"ndx": false,
+"s": "Industrials"
+},
+"GD": {
+"in": true,
+"n": "General Dynamics",
+"ndx": false,
+"s": "Industrials"
+},
+"GDDY": {
+"in": true,
+"n": "GoDaddy",
+"ndx": false,
+"s": "Information Technology"
+},
+"GE": {
+"in": true,
+"n": "GE Aerospace",
+"ndx": false,
+"s": "Industrials"
+},
+"GEHC": {
+"in": true,
+"n": "GE HealthCare",
+"ndx": true,
+"s": "Health Care"
+},
+"GEN": {
+"in": true,
+"n": "Gen Digital",
+"ndx": false,
+"s": "Information Technology"
+},
+"GEV": {
+"in": true,
+"n": "GE Vernova",
+"ndx": false,
+"s": "Industrials"
+},
+"GILD": {
+"in": true,
+"n": "Gilead Sciences",
+"ndx": true,
+"s": "Health Care"
+},
+"GIS": {
+"in": true,
+"n": "General Mills",
+"ndx": false,
+"s": "Consumer Staples"
+},
+"GL": {
+"in": true,
+"n": "Globe Life",
+"ndx": false,
+"s": "Financials"
+},
+"GLW": {
+"in": true,
+"n": "Corning Inc.",
+"ndx": false,
+"s": "Information Technology"
+},
+"GM": {
+"in": true,
+"n": "General Motors",
+"ndx": false,
+"s": "Consumer Discretionary"
+},
+"GNRC": {
+"in": true,
+"n": "Generac",
+"ndx": false,
+"s": "Industrials"
+},
+"GOOG": {
+"in": true,
+"n": "Alphabet Inc. (Class C)",
+"ndx": true,
+"s": "Communication Services"
+},
+"GOOGL": {
+"in": true,
+"n": "Alphabet Inc. (Class A)",
+"ndx": true,
+"s": "Communication Services"
+},
+"GPC": {
+"in": true,
+"n": "Genuine Parts Company",
+"ndx": false,
+"s": "Consumer Discretionary"
+},
+"GPN": {
+"in": true,
+"n": "Global Payments",
+"ndx": false,
+"s": "Financials"
+},
+"GRMN": {
+"in": true,
+"n": "Garmin",
+"ndx": false,
+"s": "Consumer Discretionary"
+},
+"GS": {
+"in": true,
+"n": "Goldman Sachs",
+"ndx": false,
+"s": "Financials"
+},
+"GWW": {
+"in": true,
+"n": "W. W. Grainger",
+"ndx": false,
+"s": "Industrials"
+},
+"HAL": {
+"in": true,
+"n": "Halliburton",
+"ndx": false,
+"s": "Energy"
+},
+"HAS": {
+"in": true,
+"n": "Hasbro",
+"ndx": false,
+"s": "Consumer Discretionary"
+},
+"HBAN": {
+"in": true,
+"n": "Huntington Bancshares",
+"ndx": false,
+"s": "Financials"
+},
+"HCA": {
+"in": true,
+"n": "HCA Healthcare",
+"ndx": false,
+"s": "Health Care"
+},
+"HD": {
+"in": true,
+"n": "Home Depot (The)",
+"ndx": false,
+"s": "Consumer Discretionary"
+},
+"HIG": {
+"in": true,
+"n": "Hartford (The)",
+"ndx": false,
+"s": "Financials"
+},
+"HII": {
+"in": true,
+"n": "Huntington Ingalls Industries",
+"ndx": false,
+"s": "Industrials"
+},
+"HLT": {
+"in": true,
+"n": "Hilton Worldwide",
+"ndx": false,
+"s": "Consumer Discretionary"
+},
+"HON": {
+"in": true,
+"n": "Honeywell Technologies",
+"ndx": true,
+"s": "Industrials"
+},
+"HONA": {
+"in": true,
+"n": "Honeywell Aerospace",
+"ndx": false,
+"s": "Industrials"
+},
+"HOOD": {
+"in": true,
+"n": "Robinhood Markets",
+"ndx": false,
+"s": "Financials"
+},
+"HPE": {
+"in": true,
+"n": "Hewlett Packard Enterprise",
+"ndx": false,
+"s": "Information Technology"
+},
+"HPQ": {
+"in": true,
+"n": "HP Inc.",
+"ndx": false,
+"s": "Information Technology"
+},
+"HRL": {
+"in": true,
+"n": "Hormel Foods",
+"ndx": false,
+"s": "Consumer Staples"
+},
+"HSIC": {
+"in": true,
+"n": "Henry Schein",
+"ndx": false,
+"s": "Health Care"
+},
+"HST": {
+"in": true,
+"n": "Host Hotels & Resorts",
+"ndx": false,
+"s": "Real Estate"
+},
+"HSY": {
+"in": true,
+"n": "Hershey Company (The)",
+"ndx": false,
+"s": "Consumer Staples"
+},
+"HUBB": {
+"in": true,
+"n": "Hubbell Incorporated",
+"ndx": false,
+"s": "Industrials"
+},
+"HUM": {
+"in": true,
+"n": "Humana",
+"ndx": false,
+"s": "Health Care"
+},
+"HWM": {
+"in": true,
+"n": "Howmet Aerospace",
+"ndx": false,
+"s": "Industrials"
+},
+"IBKR": {
+"in": true,
+"n": "Interactive Brokers",
+"ndx": false,
+"s": "Financials"
+},
+"IBM": {
+"in": true,
+"n": "IBM",
+"ndx": false,
+"s": "Information Technology"
+},
+"ICE": {
+"in": true,
+"n": "Intercontinental Exchange",
+"ndx": false,
+"s": "Financials"
+},
+"IDXX": {
+"in": true,
+"n": "Idexx Laboratories",
+"ndx": true,
+"s": "Health Care"
+},
+"IEX": {
+"in": true,
+"n": "IDEX Corporation",
+"ndx": false,
+"s": "Industrials"
+},
+"IFF": {
+"in": true,
+"n": "International Flavors & Fragrances",
+"ndx": false,
+"s": "Materials"
+},
+"ILMN": {
+"in": true,
+"n": "Illumina, Inc.",
+"ndx": false,
+"s": "Health Care"
+},
+"INCY": {
+"in": true,
+"n": "Incyte",
+"ndx": false,
+"s": "Health Care"
+},
+"INTC": {
+"in": true,
+"n": "Intel",
+"ndx": true,
+"s": "Information Technology"
+},
+"INTU": {
+"in": true,
+"n": "Intuit",
+"ndx": true,
+"s": "Information Technology"
+},
+"INVH": {
+"in": true,
+"n": "Invitation Homes",
+"ndx": false,
+"s": "Real Estate"
+},
+"IP": {
+"in": true,
+"n": "International Paper",
+"ndx": false,
+"s": "Materials"
+},
+"IQV": {
+"in": true,
+"n": "IQVIA",
+"ndx": false,
+"s": "Health Care"
+},
+"IR": {
+"in": true,
+"n": "Ingersoll Rand",
+"ndx": false,
+"s": "Industrials"
+},
+"IRM": {
+"in": true,
+"n": "Iron Mountain",
+"ndx": false,
+"s": "Real Estate"
+},
+"ISRG": {
+"in": true,
+"n": "Intuitive Surgical",
+"ndx": true,
+"s": "Health Care"
+},
+"IT": {
+"in": true,
+"n": "Gartner",
+"ndx": false,
+"s": "Information Technology"
+},
+"ITW": {
+"in": true,
+"n": "Illinois Tool Works",
+"ndx": false,
+"s": "Industrials"
+},
+"IVZ": {
+"in": true,
+"n": "Invesco",
+"ndx": false,
+"s": "Financials"
+},
+"J": {
+"in": true,
+"n": "Jacobs Solutions",
+"ndx": false,
+"s": "Industrials"
+},
+"JBHT": {
+"in": true,
+"n": "J.B. Hunt",
+"ndx": false,
+"s": "Industrials"
+},
+"JBL": {
+"in": true,
+"n": "Jabil",
+"ndx": false,
+"s": "Information Technology"
+},
+"JCI": {
+"in": true,
+"n": "Johnson Controls",
+"ndx": false,
+"s": "Industrials"
+},
+"JKHY": {
+"in": true,
+"n": "Jack Henry & Associates",
+"ndx": false,
+"s": "Financials"
+},
+"JNJ": {
+"in": true,
+"n": "Johnson & Johnson",
+"ndx": false,
+"s": "Health Care"
+},
+"JPM": {
+"in": true,
+"n": "JPMorgan Chase",
+"ndx": false,
+"s": "Financials"
+},
+"KDP": {
+"in": true,
+"n": "Keurig Dr Pepper",
+"ndx": true,
+"s": "Consumer Staples"
+},
+"KEY": {
+"in": true,
+"n": "KeyCorp",
+"ndx": false,
+"s": "Financials"
+},
+"KEYS": {
+"in": true,
+"n": "Keysight Technologies",
+"ndx": false,
+"s": "Information Technology"
+},
+"KHC": {
+"in": true,
+"n": "Kraft Heinz",
+"ndx": true,
+"s": "Consumer Staples"
+},
+"KIM": {
+"in": true,
+"n": "Kimco Realty",
+"ndx": false,
+"s": "Real Estate"
+},
+"KKR": {
+"in": true,
+"n": "KKR & Co.",
+"ndx": false,
+"s": "Financials"
+},
+"KLAC": {
+"in": true,
+"n": "KLA Corporation",
+"ndx": true,
+"s": "Information Technology"
+},
+"KMB": {
+"in": true,
+"n": "Kimberly-Clark",
+"ndx": false,
+"s": "Consumer Staples"
+},
+"KMI": {
+"in": true,
+"n": "Kinder Morgan",
+"ndx": false,
+"s": "Energy"
+},
+"KO": {
+"in": true,
+"n": "Coca-Cola Company (The)",
+"ndx": false,
+"s": "Consumer Staples"
+},
+"KR": {
+"in": true,
+"n": "Kroger",
+"ndx": false,
+"s": "Consumer Staples"
+},
+"L": {
+"in": true,
+"n": "Loews Corporation",
+"ndx": false,
+"s": "Financials"
+},
+"LDOS": {
+"in": true,
+"n": "Leidos",
+"ndx": false,
+"s": "Industrials"
+},
+"LEN": {
+"in": true,
+"n": "Lennar",
+"ndx": false,
+"s": "Consumer Discretionary"
+},
+"LH": {
+"in": true,
+"n": "Labcorp",
+"ndx": false,
+"s": "Health Care"
+},
+"LHX": {
+"in": true,
+"n": "L3Harris",
+"ndx": false,
+"s": "Industrials"
+},
+"LII": {
+"in": true,
+"n": "Lennox International",
+"ndx": false,
+"s": "Industrials"
+},
+"LIN": {
+"in": true,
+"n": "Linde plc",
+"ndx": true,
+"s": "Materials"
+},
+"LITE": {
+"in": true,
+"n": "Lumentum",
+"ndx": true,
+"s": "Information Technology"
+},
+"LLY": {
+"in": true,
+"n": "Lilly (Eli)",
+"ndx": false,
+"s": "Health Care"
+},
+"LMT": {
+"in": true,
+"n": "Lockheed Martin",
+"ndx": false,
+"s": "Industrials"
+},
+"LNT": {
+"in": true,
+"n": "Alliant Energy",
+"ndx": false,
+"s": "Utilities"
+},
+"LOW": {
+"in": true,
+"n": "Lowe's",
+"ndx": false,
+"s": "Consumer Discretionary"
+},
+"LRCX": {
+"in": true,
+"n": "Lam Research",
+"ndx": true,
+"s": "Information Technology"
+},
+"LULU": {
+"in": true,
+"n": "Lululemon Athletica",
+"ndx": false,
+"s": "Consumer Discretionary"
+},
+"LUV": {
+"in": true,
+"n": "Southwest Airlines",
+"ndx": false,
+"s": "Industrials"
+},
+"LVS": {
+"in": true,
+"n": "Las Vegas Sands",
+"ndx": false,
+"s": "Consumer Discretionary"
+},
+"LYB": {
+"in": true,
+"n": "LyondellBasell",
+"ndx": false,
+"s": "Materials"
+},
+"LYV": {
+"in": true,
+"n": "Live Nation Entertainment",
+"ndx": false,
+"s": "Communication Services"
+},
+"MA": {
+"in": true,
+"n": "Mastercard",
+"ndx": false,
+"s": "Financials"
+},
+"MAA": {
+"in": true,
+"n": "Mid-America Apartment Communities",
+"ndx": false,
+"s": "Real Estate"
+},
+"MAR": {
+"in": true,
+"n": "Marriott International",
+"ndx": true,
+"s": "Consumer Discretionary"
+},
+"MAS": {
+"in": true,
+"n": "Masco",
+"ndx": false,
+"s": "Industrials"
+},
+"MCD": {
+"in": true,
+"n": "McDonald's",
+"ndx": false,
+"s": "Consumer Discretionary"
+},
+"MCHP": {
+"in": true,
+"n": "Microchip Technology",
+"ndx": true,
+"s": "Information Technology"
+},
+"MCK": {
+"in": true,
+"n": "McKesson",
+"ndx": false,
+"s": "Health Care"
+},
+"MCO": {
+"in": true,
+"n": "Moody's Corporation",
+"ndx": false,
+"s": "Financials"
+},
+"MDLZ": {
+"in": true,
+"n": "Mondelez International",
+"ndx": true,
+"s": "Consumer Staples"
+},
+"MDT": {
+"in": true,
+"n": "Medtronic",
+"ndx": false,
+"s": "Health Care"
+},
+"MELI": {
+"in": true,
+"n": "MELI",
+"ndx": true,
+"s": "Consumer Discretionary"
+},
+"MET": {
+"in": true,
+"n": "MetLife",
+"ndx": false,
+"s": "Financials"
+},
+"META": {
+"in": true,
+"n": "Meta Platforms",
+"ndx": true,
+"s": "Communication Services"
+},
+"MGM": {
+"in": true,
+"n": "MGM Resorts",
+"ndx": false,
+"s": "Consumer Discretionary"
+},
+"MKC": {
+"in": true,
+"n": "McCormick & Company",
+"ndx": false,
+"s": "Consumer Staples"
+},
+"MLM": {
+"in": true,
+"n": "Martin Marietta Materials",
+"ndx": false,
+"s": "Materials"
+},
+"MMM": {
+"in": true,
+"n": "3M",
+"ndx": false,
+"s": "Industrials"
+},
+"MNST": {
+"in": true,
+"n": "Monster Beverage",
+"ndx": true,
+"s": "Consumer Staples"
+},
+"MO": {
+"in": true,
+"n": "Altria",
+"ndx": false,
+"s": "Consumer Staples"
+},
+"MOS": {
+"in": true,
+"n": "Mosaic Company (The)",
+"ndx": false,
+"s": "Materials"
+},
+"MPC": {
+"in": true,
+"n": "Marathon Petroleum",
+"ndx": false,
+"s": "Energy"
+},
+"MPWR": {
+"in": true,
+"n": "Monolithic Power Systems",
+"ndx": true,
+"s": "Information Technology"
+},
+"MRK": {
+"in": true,
+"n": "Merck & Co.",
+"ndx": false,
+"s": "Health Care"
+},
+"MRNA": {
+"in": true,
+"n": "Moderna",
+"ndx": false,
+"s": "Health Care"
+},
+"MRSH": {
+"in": true,
+"n": "Marsh McLennan",
+"ndx": false,
+"s": "Financials"
+},
+"MRVL": {
+"in": true,
+"n": "Marvell Technology",
+"ndx": true,
+"s": "Information Technology"
+},
+"MS": {
+"in": true,
+"n": "Morgan Stanley",
+"ndx": false,
+"s": "Financials"
+},
+"MSCI": {
+"in": true,
+"n": "MSCI",
+"ndx": false,
+"s": "Financials"
+},
+"MSFT": {
+"in": true,
+"n": "Microsoft",
+"ndx": true,
+"s": "Information Technology"
+},
+"MSI": {
+"in": true,
+"n": "Motorola Solutions",
+"ndx": false,
+"s": "Information Technology"
+},
+"MSTR": {
+"in": true,
+"n": "MSTR",
+"ndx": true,
+"s": "Information Technology"
+},
+"MTB": {
+"in": true,
+"n": "M&T Bank",
+"ndx": false,
+"s": "Financials"
+},
+"MTD": {
+"in": true,
+"n": "Mettler Toledo",
+"ndx": false,
+"s": "Health Care"
+},
+"MU": {
+"in": true,
+"n": "Micron Technology",
+"ndx": true,
+"s": "Information Technology"
+},
+"NBIS": {
+"in": true,
+"n": "NBIS",
+"ndx": true,
+"s": "Information Technology"
+},
+"NCLH": {
+"in": true,
+"n": "Norwegian Cruise Line Holdings",
+"ndx": false,
+"s": "Consumer Discretionary"
+},
+"NDAQ": {
+"in": true,
+"n": "Nasdaq, Inc.",
+"ndx": false,
+"s": "Financials"
+},
+"NDSN": {
+"in": true,
+"n": "Nordson Corporation",
+"ndx": false,
+"s": "Industrials"
+},
+"NEE": {
+"in": true,
+"n": "NextEra Energy",
+"ndx": false,
+"s": "Utilities"
+},
+"NEM": {
+"in": true,
+"n": "Newmont",
+"ndx": false,
+"s": "Materials"
+},
+"NFLX": {
+"in": true,
+"n": "Netflix",
+"ndx": true,
+"s": "Communication Services"
+},
+"NI": {
+"in": true,
+"n": "NiSource",
+"ndx": false,
+"s": "Utilities"
+},
+"NKE": {
+"in": true,
+"n": "Nike, Inc.",
+"ndx": false,
+"s": "Consumer Discretionary"
+},
+"NOC": {
+"in": true,
+"n": "Northrop Grumman",
+"ndx": false,
+"s": "Industrials"
+},
+"NOW": {
+"in": true,
+"n": "ServiceNow",
+"ndx": false,
+"s": "Information Technology"
+},
+"NRG": {
+"in": true,
+"n": "NRG Energy",
+"ndx": false,
+"s": "Utilities"
+},
+"NSC": {
+"in": true,
+"n": "Norfolk Southern",
+"ndx": false,
+"s": "Industrials"
+},
+"NTAP": {
+"in": true,
+"n": "NetApp",
+"ndx": false,
+"s": "Information Technology"
+},
+"NTRS": {
+"in": true,
+"n": "Northern Trust",
+"ndx": false,
+"s": "Financials"
+},
+"NUE": {
+"in": true,
+"n": "Nucor",
+"ndx": false,
+"s": "Materials"
+},
+"NVDA": {
+"in": true,
+"n": "Nvidia",
+"ndx": true,
+"s": "Information Technology"
+},
+"NVR": {
+"in": true,
+"n": "NVR, Inc.",
+"ndx": false,
+"s": "Consumer Discretionary"
+},
+"NWS": {
+"in": true,
+"n": "News Corp (Class B)",
+"ndx": false,
+"s": "Communication Services"
+},
+"NWSA": {
+"in": true,
+"n": "News Corp (Class A)",
+"ndx": false,
+"s": "Communication Services"
+},
+"NXPI": {
+"in": true,
+"n": "NXP Semiconductors",
+"ndx": true,
+"s": "Information Technology"
+},
+"O": {
+"in": true,
+"n": "Realty Income",
+"ndx": false,
+"s": "Real Estate"
+},
+"ODFL": {
+"in": true,
+"n": "Old Dominion",
+"ndx": true,
+"s": "Industrials"
+},
+"OKE": {
+"in": true,
+"n": "Oneok",
+"ndx": false,
+"s": "Energy"
+},
+"OKTA": {
+"in": true,
+"n": "Okta, Inc.",
+"ndx": false,
+"s": "Information Technology"
+},
+"OMC": {
+"in": true,
+"n": "Omnicom Group",
+"ndx": false,
+"s": "Communication Services"
+},
+"ON": {
+"in": true,
+"n": "ON Semiconductor",
+"ndx": false,
+"s": "Information Technology"
+},
+"ORCL": {
+"in": true,
+"n": "Oracle Corporation",
+"ndx": false,
+"s": "Information Technology"
+},
+"ORLY": {
+"in": true,
+"n": "O'Reilly Automotive",
+"ndx": true,
+"s": "Consumer Discretionary"
+},
+"OTIS": {
+"in": true,
+"n": "Otis Worldwide",
+"ndx": false,
+"s": "Industrials"
+},
+"OXY": {
+"in": true,
+"n": "Occidental Petroleum",
+"ndx": false,
+"s": "Energy"
+},
+"P": {
+"in": true,
+"n": "Everpure",
+"ndx": false,
+"s": "Information Technology"
+},
+"PANW": {
+"in": true,
+"n": "Palo Alto Networks",
+"ndx": true,
+"s": "Information Technology"
+},
+"PAYX": {
+"in": true,
+"n": "Paychex",
+"ndx": true,
+"s": "Industrials"
+},
+"PCAR": {
+"in": true,
+"n": "Paccar",
+"ndx": true,
+"s": "Industrials"
+},
+"PCG": {
+"in": true,
+"n": "PG&E Corporation",
+"ndx": false,
+"s": "Utilities"
+},
+"PDD": {
+"in": true,
+"n": "PDD",
+"ndx": true,
+"s": "Consumer Discretionary"
+},
+"PEG": {
+"in": true,
+"n": "Public Service Enterprise Group",
+"ndx": false,
+"s": "Utilities"
+},
+"PEP": {
+"in": true,
+"n": "PepsiCo",
+"ndx": true,
+"s": "Consumer Staples"
+},
+"PFE": {
+"in": true,
+"n": "Pfizer",
+"ndx": false,
+"s": "Health Care"
+},
+"PFG": {
+"in": true,
+"n": "Principal Financial Group",
+"ndx": false,
+"s": "Financials"
+},
+"PG": {
+"in": true,
+"n": "Procter & Gamble",
+"ndx": false,
+"s": "Consumer Staples"
+},
+"PGR": {
+"in": true,
+"n": "Progressive Corporation",
+"ndx": false,
+"s": "Financials"
+},
+"PH": {
+"in": true,
+"n": "Parker Hannifin",
+"ndx": false,
+"s": "Industrials"
+},
+"PHM": {
+"in": true,
+"n": "PulteGroup",
+"ndx": false,
+"s": "Consumer Discretionary"
+},
+"PKG": {
+"in": true,
+"n": "Packaging Corporation of America",
+"ndx": false,
+"s": "Materials"
+},
+"PLD": {
+"in": true,
+"n": "Prologis",
+"ndx": false,
+"s": "Real Estate"
+},
+"PLTR": {
+"in": true,
+"n": "Palantir Technologies",
+"ndx": true,
+"s": "Information Technology"
+},
+"PM": {
+"in": true,
+"n": "Philip Morris International",
+"ndx": false,
+"s": "Consumer Staples"
+},
+"PNC": {
+"in": true,
+"n": "PNC Financial Services",
+"ndx": false,
+"s": "Financials"
+},
+"PNR": {
+"in": true,
+"n": "Pentair",
+"ndx": false,
+"s": "Industrials"
+},
+"PNW": {
+"in": true,
+"n": "Pinnacle West Capital",
+"ndx": false,
+"s": "Utilities"
+},
+"PODD": {
+"in": true,
+"n": "Insulet Corporation",
+"ndx": false,
+"s": "Health Care"
+},
+"PPG": {
+"in": true,
+"n": "PPG Industries",
+"ndx": false,
+"s": "Materials"
+},
+"PPL": {
+"in": true,
+"n": "PPL Corporation",
+"ndx": false,
+"s": "Utilities"
+},
+"PRU": {
+"in": true,
+"n": "Prudential Financial",
+"ndx": false,
+"s": "Financials"
+},
+"PSA": {
+"in": true,
+"n": "Public Storage",
+"ndx": false,
+"s": "Real Estate"
+},
+"PSX": {
+"in": true,
+"n": "Phillips 66",
+"ndx": false,
+"s": "Energy"
+},
+"PTC": {
+"in": true,
+"n": "PTC Inc.",
+"ndx": false,
+"s": "Information Technology"
+},
+"PWR": {
+"in": true,
+"n": "Quanta Services",
+"ndx": false,
+"s": "Industrials"
+},
+"PYPL": {
+"in": true,
+"n": "PayPal",
+"ndx": true,
+"s": "Financials"
+},
+"Q": {
+"in": true,
+"n": "Qnity Electronics",
+"ndx": false,
+"s": "Information Technology"
+},
+"QCOM": {
+"in": true,
+"n": "Qualcomm",
+"ndx": true,
+"s": "Information Technology"
+},
+"RCL": {
+"in": true,
+"n": "Royal Caribbean Group",
+"ndx": false,
+"s": "Consumer Discretionary"
+},
+"RDDT": {
+"in": true,
+"n": "Reddit",
+"ndx": false,
+"s": "Communication Services"
+},
+"REG": {
+"in": true,
+"n": "Regency Centers",
+"ndx": false,
+"s": "Real Estate"
+},
+"REGN": {
+"in": true,
+"n": "Regeneron Pharmaceuticals",
+"ndx": true,
+"s": "Health Care"
+},
+"RF": {
+"in": true,
+"n": "Regions Financial Corporation",
+"ndx": false,
+"s": "Financials"
+},
+"RJF": {
+"in": true,
+"n": "Raymond James Financial",
+"ndx": false,
+"s": "Financials"
+},
+"RKLB": {
+"in": true,
+"n": "RKLB",
+"ndx": true,
+"s": "Industrials"
+},
+"RKT": {
+"in": true,
+"n": "Rocket Companies",
+"ndx": false,
+"s": "Financials"
+},
+"RL": {
+"in": true,
+"n": "Ralph Lauren Corporation",
+"ndx": false,
+"s": "Consumer Discretionary"
+},
+"RMD": {
+"in": true,
+"n": "ResMed",
+"ndx": false,
+"s": "Health Care"
+},
+"ROK": {
+"in": true,
+"n": "Rockwell Automation",
+"ndx": false,
+"s": "Industrials"
+},
+"ROL": {
+"in": true,
+"n": "Rollins, Inc.",
+"ndx": false,
+"s": "Industrials"
+},
+"ROP": {
+"in": true,
+"n": "Roper Technologies",
+"ndx": true,
+"s": "Information Technology"
+},
+"ROST": {
+"in": true,
+"n": "Ross Stores",
+"ndx": true,
+"s": "Consumer Discretionary"
+},
+"RSG": {
+"in": true,
+"n": "Republic Services",
+"ndx": false,
+"s": "Industrials"
+},
+"RTX": {
+"in": true,
+"n": "RTX Corporation",
+"ndx": false,
+"s": "Industrials"
+},
+"RVTY": {
+"in": true,
+"n": "Revvity",
+"ndx": false,
+"s": "Health Care"
+},
+"SBAC": {
+"in": true,
+"n": "SBA Communications",
+"ndx": false,
+"s": "Real Estate"
+},
+"SBUX": {
+"in": true,
+"n": "Starbucks",
+"ndx": true,
+"s": "Consumer Discretionary"
+},
+"SCHW": {
+"in": true,
+"n": "Charles Schwab Corporation",
+"ndx": false,
+"s": "Financials"
+},
+"SHOP": {
+"in": true,
+"n": "SHOP",
+"ndx": true,
+"s": "Information Technology"
+},
+"SHW": {
+"in": true,
+"n": "Sherwin-Williams",
+"ndx": false,
+"s": "Materials"
+},
+"SJM": {
+"in": true,
+"n": "J.M. Smucker Company (The)",
+"ndx": false,
+"s": "Consumer Staples"
+},
+"SKYD": {
+"in": true,
+"n": "Skydance",
+"ndx": false,
+"s": "Communication Services"
+},
+"SLB": {
+"in": true,
+"n": "Schlumberger",
+"ndx": false,
+"s": "Energy"
+},
+"SMCI": {
+"in": true,
+"n": "Supermicro",
+"ndx": false,
+"s": "Information Technology"
+},
+"SN": {
+"in": true,
+"n": "SharkNinja",
+"ndx": false,
+"s": "Consumer Discretionary"
+},
+"SNA": {
+"in": true,
+"n": "Snap-on",
+"ndx": false,
+"s": "Industrials"
+},
+"SNDK": {
+"in": true,
+"n": "Sandisk",
+"ndx": true,
+"s": "Information Technology"
+},
+"SNPS": {
+"in": true,
+"n": "Synopsys",
+"ndx": true,
+"s": "Information Technology"
+},
+"SO": {
+"in": true,
+"n": "Southern Company",
+"ndx": false,
+"s": "Utilities"
+},
+"SOLV": {
+"in": true,
+"n": "Solventum",
+"ndx": false,
+"s": "Health Care"
+},
+"SPG": {
+"in": true,
+"n": "Simon Property Group",
+"ndx": false,
+"s": "Real Estate"
+},
+"SPGI": {
+"in": true,
+"n": "S&P Global",
+"ndx": false,
+"s": "Financials"
+},
+"SRE": {
+"in": true,
+"n": "Sempra",
+"ndx": false,
+"s": "Utilities"
+},
+"STE": {
+"in": true,
+"n": "Steris",
+"ndx": false,
+"s": "Health Care"
+},
+"STLD": {
+"in": true,
+"n": "Steel Dynamics",
+"ndx": false,
+"s": "Materials"
+},
+"STT": {
+"in": true,
+"n": "State Street Corporation",
+"ndx": false,
+"s": "Financials"
+},
+"STX": {
+"in": true,
+"n": "Seagate Technology",
+"ndx": true,
+"s": "Information Technology"
+},
+"STZ": {
+"in": true,
+"n": "Constellation Brands",
+"ndx": false,
+"s": "Consumer Staples"
+},
+"SW": {
+"in": true,
+"n": "Smurfit Westrock",
+"ndx": false,
+"s": "Materials"
+},
+"SWK": {
+"in": true,
+"n": "Stanley Black & Decker",
+"ndx": false,
+"s": "Industrials"
+},
+"SWKS": {
+"in": true,
+"n": "Skyworks Solutions",
+"ndx": false,
+"s": "Information Technology"
+},
+"SYF": {
+"in": true,
+"n": "Synchrony Financial",
+"ndx": false,
+"s": "Financials"
+},
+"SYK": {
+"in": true,
+"n": "Stryker Corporation",
+"ndx": false,
+"s": "Health Care"
+},
+"SYY": {
+"in": true,
+"n": "Sysco",
+"ndx": false,
+"s": "Consumer Staples"
+},
+"T": {
+"in": true,
+"n": "AT&T",
+"ndx": false,
+"s": "Communication Services"
+},
+"TDG": {
+"in": true,
+"n": "TransDigm Group",
+"ndx": false,
+"s": "Industrials"
+},
+"TDY": {
+"in": true,
+"n": "Teledyne Technologies",
+"ndx": false,
+"s": "Information Technology"
+},
+"TEL": {
+"in": true,
+"n": "TE Connectivity",
+"ndx": false,
+"s": "Information Technology"
+},
+"TER": {
+"in": true,
+"n": "Teradyne",
+"ndx": true,
+"s": "Information Technology"
+},
+"TFC": {
+"in": true,
+"n": "Truist Financial",
+"ndx": false,
+"s": "Financials"
+},
+"TGT": {
+"in": true,
+"n": "Target Corporation",
+"ndx": false,
+"s": "Consumer Staples"
+},
+"TJX": {
+"in": true,
+"n": "TJX Companies",
+"ndx": false,
+"s": "Consumer Discretionary"
+},
+"TKO": {
+"in": true,
+"n": "TKO Group Holdings",
+"ndx": false,
+"s": "Communication Services"
+},
+"TMO": {
+"in": true,
+"n": "Thermo Fisher Scientific",
+"ndx": false,
+"s": "Health Care"
+},
+"TMUS": {
+"in": true,
+"n": "T-Mobile US",
+"ndx": true,
+"s": "Communication Services"
+},
+"TPL": {
+"in": true,
+"n": "Texas Pacific Land Corporation",
+"ndx": false,
+"s": "Energy"
+},
+"TPR": {
+"in": true,
+"n": "Tapestry, Inc.",
+"ndx": false,
+"s": "Consumer Discretionary"
+},
+"TRGP": {
+"in": true,
+"n": "Targa Resources",
+"ndx": false,
+"s": "Energy"
+},
+"TRI": {
+"in": true,
+"n": "TRI",
+"ndx": true,
+"s": "Industrials"
+},
+"TRMB": {
+"in": true,
+"n": "Trimble Inc.",
+"ndx": false,
+"s": "Information Technology"
+},
+"TROW": {
+"in": true,
+"n": "T. Rowe Price",
+"ndx": false,
+"s": "Financials"
+},
+"TRV": {
+"in": true,
+"n": "Travelers Companies (The)",
+"ndx": false,
+"s": "Financials"
+},
+"TSCO": {
+"in": true,
+"n": "Tractor Supply",
+"ndx": false,
+"s": "Consumer Discretionary"
+},
+"TSLA": {
+"in": true,
+"n": "Tesla, Inc.",
+"ndx": true,
+"s": "Consumer Discretionary"
+},
+"TSN": {
+"in": true,
+"n": "Tyson Foods",
+"ndx": false,
+"s": "Consumer Staples"
+},
+"TT": {
+"in": true,
+"n": "Trane Technologies",
+"ndx": false,
+"s": "Industrials"
+},
+"TTWO": {
+"in": true,
+"n": "Take-Two Interactive",
+"ndx": true,
+"s": "Communication Services"
+},
+"TWLO": {
+"in": true,
+"n": "Twilio",
+"ndx": false,
+"s": "Information Technology"
+},
+"TXN": {
+"in": true,
+"n": "Texas Instruments",
+"ndx": true,
+"s": "Information Technology"
+},
+"TXT": {
+"in": true,
+"n": "Textron",
+"ndx": false,
+"s": "Industrials"
+},
+"TYL": {
+"in": true,
+"n": "Tyler Technologies",
+"ndx": false,
+"s": "Information Technology"
+},
+"UAL": {
+"in": true,
+"n": "United Airlines Holdings",
+"ndx": false,
+"s": "Industrials"
+},
+"UBER": {
+"in": true,
+"n": "Uber",
+"ndx": false,
+"s": "Industrials"
+},
+"UDR": {
+"in": true,
+"n": "UDR, Inc.",
+"ndx": false,
+"s": "Real Estate"
+},
+"UHS": {
+"in": true,
+"n": "Universal Health Services",
+"ndx": false,
+"s": "Health Care"
+},
+"ULTA": {
+"in": true,
+"n": "Ulta Beauty",
+"ndx": false,
+"s": "Consumer Discretionary"
+},
+"UNH": {
+"in": true,
+"n": "UnitedHealth Group",
+"ndx": false,
+"s": "Health Care"
+},
+"UNP": {
+"in": true,
+"n": "Union Pacific Corporation",
+"ndx": false,
+"s": "Industrials"
+},
+"UPS": {
+"in": true,
+"n": "United Parcel Service",
+"ndx": false,
+"s": "Industrials"
+},
+"URI": {
+"in": true,
+"n": "United Rentals",
+"ndx": false,
+"s": "Industrials"
+},
+"USB": {
+"in": true,
+"n": "U.S. Bancorp",
+"ndx": false,
+"s": "Financials"
+},
+"V": {
+"in": true,
+"n": "Visa Inc.",
+"ndx": false,
+"s": "Financials"
+},
+"VEEV": {
+"in": true,
+"n": "Veeva Systems",
+"ndx": false,
+"s": "Health Care"
+},
+"VICI": {
+"in": true,
+"n": "Vici Properties",
+"ndx": false,
+"s": "Real Estate"
+},
+"VLO": {
+"in": true,
+"n": "Valero Energy",
+"ndx": false,
+"s": "Energy"
+},
+"VLTO": {
+"in": true,
+"n": "Veralto",
+"ndx": false,
+"s": "Industrials"
+},
+"VMC": {
+"in": true,
+"n": "Vulcan Materials Company",
+"ndx": false,
+"s": "Materials"
+},
+"VMRK": {
+"in": true,
+"n": "Vivmark Residential",
+"ndx": false,
+"s": "Real Estate"
+},
+"VRSK": {
+"in": true,
+"n": "Verisk Analytics",
+"ndx": false,
+"s": "Industrials"
+},
+"VRSN": {
+"in": true,
+"n": "Verisign",
+"ndx": false,
+"s": "Information Technology"
+},
+"VRT": {
+"in": true,
+"n": "Vertiv",
+"ndx": false,
+"s": "Industrials"
+},
+"VRTX": {
+"in": true,
+"n": "Vertex Pharmaceuticals",
+"ndx": true,
+"s": "Health Care"
+},
+"VST": {
+"in": true,
+"n": "Vistra Corp.",
+"ndx": false,
+"s": "Utilities"
+},
+"VTR": {
+"in": true,
+"n": "Ventas",
+"ndx": false,
+"s": "Real Estate"
+},
+"VTRS": {
+"in": true,
+"n": "Viatris",
+"ndx": false,
+"s": "Health Care"
+},
+"VYLR": {
+"in": true,
+"n": "Vylor",
+"ndx": false,
+"s": "Consumer Staples"
+},
+"VZ": {
+"in": true,
+"n": "Verizon",
+"ndx": false,
+"s": "Communication Services"
+},
+"WAB": {
+"in": true,
+"n": "Wabtec",
+"ndx": false,
+"s": "Industrials"
+},
+"WAT": {
+"in": true,
+"n": "Waters Corporation",
+"ndx": false,
+"s": "Health Care"
+},
+"WBD": {
+"in": true,
+"n": "WBD",
+"ndx": true,
+"s": ""
+},
+"WDAY": {
+"in": true,
+"n": "Workday, Inc.",
+"ndx": true,
+"s": "Information Technology"
+},
+"WDC": {
+"in": true,
+"n": "Western Digital",
+"ndx": true,
+"s": "Information Technology"
+},
+"WEC": {
+"in": true,
+"n": "WEC Energy Group",
+"ndx": false,
+"s": "Utilities"
+},
+"WELL": {
+"in": true,
+"n": "Welltower",
+"ndx": false,
+"s": "Real Estate"
+},
+"WFC": {
+"in": true,
+"n": "Wells Fargo",
+"ndx": false,
+"s": "Financials"
+},
+"WM": {
+"in": true,
+"n": "Waste Management",
+"ndx": false,
+"s": "Industrials"
+},
+"WMB": {
+"in": true,
+"n": "Williams Companies",
+"ndx": false,
+"s": "Energy"
+},
+"WMT": {
+"in": true,
+"n": "Walmart",
+"ndx": true,
+"s": "Consumer Staples"
+},
+"WRB": {
+"in": true,
+"n": "W. R. Berkley Corporation",
+"ndx": false,
+"s": "Financials"
+},
+"WSM": {
+"in": true,
+"n": "Williams-Sonoma, Inc.",
+"ndx": false,
+"s": "Consumer Discretionary"
+},
+"WST": {
+"in": true,
+"n": "West Pharmaceutical Services",
+"ndx": false,
+"s": "Health Care"
+},
+"WTW": {
+"in": true,
+"n": "Willis Towers Watson",
+"ndx": false,
+"s": "Financials"
+},
+"WY": {
+"in": true,
+"n": "Weyerhaeuser",
+"ndx": false,
+"s": "Real Estate"
+},
+"WYNN": {
+"in": true,
+"n": "Wynn Resorts",
+"ndx": false,
+"s": "Consumer Discretionary"
+},
+"XEL": {
+"in": true,
+"n": "Xcel Energy",
+"ndx": true,
+"s": "Utilities"
+},
+"XOM": {
+"in": true,
+"n": "ExxonMobil",
+"ndx": false,
+"s": "Energy"
+},
+"XYL": {
+"in": true,
+"n": "Xylem Inc.",
+"ndx": false,
+"s": "Industrials"
+},
+"XYZ": {
+"in": true,
+"n": "Block, Inc.",
+"ndx": false,
+"s": "Financials"
+},
+"YUM": {
+"in": true,
+"n": "Yum! Brands",
+"ndx": false,
+"s": "Consumer Discretionary"
+},
+"ZBH": {
+"in": true,
+"n": "Zimmer Biomet",
+"ndx": false,
+"s": "Health Care"
+},
+"ZBRA": {
+"in": true,
+"n": "Zebra Technologies",
+"ndx": false,
+"s": "Information Technology"
+},
+"ZTS": {
+"in": true,
+"n": "Zoetis",
+"ndx": false,
+"s": "Health Care"
+}
+}
