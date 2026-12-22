@@ -16,7 +16,7 @@ def dates(n=60, end='2026-12-21'):
 D = dates()
 
 
-def tf(px, gate=True, sig=(), splits=None, on=(), atr=2.0, last_n=60):
+def tf(px, gate=True, sig=(), splits=None, on=(), atr=2.0, last_n=60, at='2026-12-22T00:05:00+00:00'):
     """px: {ชื่อ: รายการราคาปิดท้ายสุดกี่วันก็ได้} เติมข้างหน้าด้วยราคาแรก"""
     dd = D[:last_n]; full = lambda v: ([v[0]] * 60 + list(v))[-60:][:last_n]
     P = {'SPY': [400.0], 'SGOV': [100.0], 'GLD': [300.0], **{s: [50.0] for s in R.MULTI}, **px}
@@ -26,7 +26,7 @@ def tf(px, gate=True, sig=(), splits=None, on=(), atr=2.0, last_n=60):
     return {'version': 2, 'meta': [], 'market': [{'sym': 'SPY', 'close': 400, 'sma200': 390, 'gap200': .02, 'slope200': .01}], 'spy': [{'date': d, 'close': c} for d, c in zip(dd, full(P['SPY']))],
             'stocks': stocks, 'etfs': [{'sym': s, 'name': s, 'close': tr[s][-1][0]} for s in ('SPY', 'SGOV', 'GLD', *R.MULTI)], 'models': [{'id': ('gold_' if s == 'GLD' else 'gtaa_') + s, 'asset': s, 'signal': s in on} for s in ('GLD', *R.MULTI)],
             'rules': {'new': R.NEW, 'new10': R.NEW10, 'cost': R.COST}, 'splits': splits or {}, 'track': {'dates': dd, 'data': tr},
-            'summary': {'last': dd[-1], 'gate': gate, 'gate_from': dd[-1], 'next_check': '2026-12-24', 'next_session': '2026-12-22', 'k': 10, 'n_g2': 1, 'final': False, 'vol_wait': [], 'earnings_src': ''}}
+            'summary': {'last': dd[-1], 'computed': at, 'gate': gate, 'gate_from': dd[-1], 'next_check': '2026-12-24', 'next_session': '2026-12-22', 'k': 10, 'n_g2': 1, 'final': False, 'vol_wait': [], 'earnings_src': ''}}
 
 
 def go(tmp_path, monkeypatch, capsys, t, mode='morning', **docs):
@@ -127,11 +127,18 @@ def test_deposit_is_not_profit_and_pause_after_big_drop(tmp_path, monkeypatch, c
 
 
 def test_evening_reports_only_real_changes(tmp_path, monkeypatch, capsys):
-    a = tf({'S0': [40.0], 'S1': [40.0]}, sig=[('S0', 'x', 1, True)]); f, c, n = go(tmp_path, monkeypatch, capsys, a, tf={'cash': 3000})
-    b = tf({'S0': [40.0], 'S1': [40.0]}, sig=[('S0', 'x', 1, True), ('S1', 'y', .5, True)])
-    f, e, _ = go(tmp_path, monkeypatch, capsys, a, 'evening', tf={'cash': 3000}, coach=c, nav=n); assert f['changed'] == [] and e['recheck']['changed'] == []
+    one, two = [('S0', 'x', 1, True)], [('S0', 'x', 1, True), ('S1', 'y', .5, True)]; px = {'S0': [40.0], 'S1': [40.0]}; late = '2026-12-22T12:20:00+00:00'
+    f, c, n = go(tmp_path, monkeypatch, capsys, tf(px, sig=one), tf={'cash': 3000})
+    a, b = tf(px, sig=one, at=late), tf(px, sig=two, at=late)
+    f, e, _ = go(tmp_path, monkeypatch, capsys, a, 'evening', tf={'cash': 3000}, coach=c, nav=n); assert f['changed'] == [] and e['recheck']['changed'] == [] and not f['recheck_failed']
     f, e, _ = go(tmp_path, monkeypatch, capsys, b, 'evening', tf={'cash': 3000}, coach=c, nav=n); assert [(x['c'], x['sym']) for x in f['changed']] == [('เพิ่ม', 'S1')]
     f, e, _ = go(tmp_path, monkeypatch, capsys, a, 'evening', tf={'cash': 2850, 'positions': [pos('S0', '2026-12-22', 40, 3.75)]}, coach=c, nav=n); assert f['changed'] == []
+
+
+def test_evening_without_new_data_does_not_claim_a_recheck(tmp_path, monkeypatch, capsys):
+    t = tf({'S0': [40.0]}, sig=[('S0', 'x', 1, True)]); f, c, n = go(tmp_path, monkeypatch, capsys, t, tf={'cash': 3000})
+    f, e, _ = go(tmp_path, monkeypatch, capsys, t, 'evening', tf={'cash': 3000}, coach=c, nav=n)
+    assert f['recheck_failed'] and e['recheck'] is None and f['changed'] == [] and [o['sym'] for o in e['orders']] == ['S0']
 
 
 def test_evening_check_skips_quiet_nights(tmp_path, monkeypatch, capsys):
@@ -144,6 +151,7 @@ def test_evening_check_skips_quiet_nights(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(C.dt, 'datetime', Now)
 
     def ask(c):
-        (tmp_path / 'P').write_text(json.dumps({'id': 'coach', 'data': c}), encoding='utf-8'); C.check('P'); return capsys.readouterr().out.split()[0]
+        c = {'for': '2026-12-22', **c}; (tmp_path / 'P').write_text(json.dumps({'id': 'coach', 'data': c}), encoding='utf-8'); C.check('P'); return capsys.readouterr().out.split()[0]
     assert ask({'v': 2, 'market': {'gate': False}, 'orders': '[]'}) == 'SKIP' and ask({'v': 2, 'market': {'gate': True}, 'orders': '[]', 'vol_wait': '[]'}) == 'SKIP'
     assert ask({'v': 2, 'market': {'gate': True}, 'orders': '[]', 'vol_wait': '["A"]'}) == 'GO' and ask({'v': 2, 'market': {'gate': False}, 'orders': [{'k': 'sell'}]}) == 'GO'
+    assert ask({'v': 2, 'for': '2026-12-21', 'market': {'gate': False}, 'orders': '[]'}) == 'GO' and ask({'v': None}) == 'GO'     # รอบเช้าไม่ได้ทำงาน

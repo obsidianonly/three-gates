@@ -449,10 +449,11 @@ def run(path, mode):
                'day': r2(day, 4), 'since': nav[0][0], 'ret': r2(idx[-1] / 100 - 1, 4), 'spy_ret': r2(nav[-1][3] / nav[0][3] - 1, 4), 'dd': r2(dd, 4), 'wait': wait, 'plan_on': port.plan_on}
     blocked = [{'sym': r['sym'], 'why': r['block']} for r in tf['stocks'] if r['g2'] and r['brk'] and r['block']]
     stale = R.last_session(now).isoformat() > S['last']
-    coach = {'v': 2, 'date': S['last'], 'made_at': now.isoformat(timespec='seconds'), 'for': S['next_session'], 'stale': stale, 'market': market, 'account': account, 'orders': orders, 'picks': picks, 'blocked': blocked,
+    coach = {'v': 2, 'date': S['last'], 'computed': S['computed'], 'made_at': now.isoformat(timespec='seconds'), 'for': S['next_session'], 'stale': stale, 'market': market, 'account': account, 'orders': orders, 'picks': picks, 'blocked': blocked,
              'evals': ev, 'etf': table, 'final': S['final'], 'vol_wait': S['vol_wait'] if S['gate'] else [], 'earnings_src': S['earnings_src'], 'recheck': None}
     changed = []
-    if mode == 'evening':
+    fresh = not same or S['computed'] != prev.get('computed')            # ข้อมูลคำนวณใหม่จริงหลังรอบก่อน ไม่ใช่ไฟล์เดิม
+    if mode == 'evening' and fresh:
         a = {KEY(o): o for o in as_list(prev.get('orders')) if isinstance(o, dict) and o.get('k')} if same else {}; b = {KEY(o): o for o in orders}
         done = {('buy', p['sym']) for p in port.pos if p['entryDate'] > S['last']} | {(k, x['sym']) for x in port.etx if x['d'] > S['last'] for k in ('etf-buy', 'etf-sell')} | {('sell', t['sym']) for t in port.trades if t['b'] > S['last']}
         for k, o in b.items():
@@ -473,7 +474,7 @@ def run(path, mode):
     out['meta'] = [m for m in tf['meta'] if m.get('type') != 'code'] + [{'label': 'coach.py (Claude ตอนเช้า)', 'value': code, 'type': 'code', 'lang': 'python'}] + [m for m in tf['meta'] if m.get('type') == 'code']
     dump('tf_out.json', out)
     facts = {'mode': mode, 'versions': {k: vers.get(k) for k in ('coach', 'lesson', 'nav')}, 'note': note, 'date': S['last'], 'date_th': th_day(S['last']), 'for': S['next_session'], 'for_th': th_day(S['next_session']), 'stale': stale,
-             'already_done': same and mode == 'morning', 'quiet': quiet, 'market': dict(market, next_check_th=th_day(S['next_check'])), 'account': account, 'orders': [{k: o.get(k) for k in ('k', 'sym', 'text', 'why')} for o in orders], 'changed': changed,
+             'already_done': same and mode == 'morning', 'recheck_failed': mode == 'evening' and not fresh, 'quiet': quiet, 'market': dict(market, next_check_th=th_day(S['next_check'])), 'account': account, 'orders': [{k: o.get(k) for k in ('k', 'sym', 'text', 'why')} for o in orders], 'changed': changed,
              'signals': [{k: q[k] for k in ('sym', 'name', 'sector', 'close', 'limit', 'stop', 'cost', 'shares', 'risk_usd', 'take', 'why_not', 'rs', 'ret6', 'from_hi', 'hi50', 'sma50', 'sma200', 'slope200', 'volx', 'earn', 'earn_days', 'earn_known')} for q in picks[:8]],
              'more_signals': [q['sym'] for q in picks[8:]], 'blocked': blocked[:6], 'vol_wait': coach['vol_wait'],
              'positions': [{k: e.get(k) for k in ('sym', 'name', 'close', 'stop_prev', 'stop', 'moved', 'sell', 'r_mult', 'pnl', 'safe', 'warn', 'earn', 'earn_days', 'off')} for e in ev if e.get('sell') or e.get('warn') or e.get('new') or (e.get('earn_days') is not None and e['earn_days'] <= 5)]}
@@ -487,8 +488,8 @@ def check(path):
     orders = [o for o in as_list(c.get('orders')) if isinstance(o, dict)]
     if not R.trading_day(tonight):
         print('SKIP ตลาดสหรัฐหยุดคืนนี้'); return
-    if not c or c.get('v') != 2:
-        print('SKIP ยังไม่มีผลรอบเช้า'); return
+    if c.get('v') != 2 or str(c.get('for')) != tonight.isoformat():
+        print('GO รอบเช้าไม่ได้ทำงาน หรือคำนวณจากข้อมูลเก่า'); return
     if not orders and not (m.get('gate') and as_list_str(c.get('vol_wait'))):
         print('SKIP ไม่มีคำสั่ง และไม่มีหุ้นที่ผลตรวจซ้ำอาจเปลี่ยน'); return
     print('GO')
