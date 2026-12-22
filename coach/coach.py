@@ -188,7 +188,7 @@ class Port:
         if not (sym and fill and sh and ex and len(a) == 10 and len(b) == 10):
             return None
         sg = -1 if t.get('side') == 'short' else 1
-        cost = num(t.get('cost')) or fill * sh; net = num(t.get('net')) or ex * sh
+        cost = num(t.get('cost')) or fill * sh; net = num(t.get('net')) or (cost + num(t.get('pnl')) if num(t.get('pnl')) is not None else ex * sh)
         bs = str(t.get('basis') or a)[:10]
         return {'sym': sym, 'sg': sg, 'sh': sh * self.ratio(sym, bs, 's'), 'basis': bs, 'a': a, 'b': b, 'cost': cost, 'net': net, 'pnl': num(t.get('pnl')) or 0,
                 'old': bool(t.get('hand')) or not t.get('pid')}      # ไม้เก่าที่กรอกเองทีหลัง ไม่นับในมูลค่าพอร์ต
@@ -436,7 +436,8 @@ def run(path, mode):
     tf = json.load(open('tf.json', encoding='utf-8')); docs, vers = load_docs(path); now = dt.datetime.now(dt.timezone.utc)
     s, prev, pnav = docs.get('tf') or {}, docs.get('coach') or {}, docs.get('nav') or {}
     note = json.loads(Path('note.json').read_text(encoding='utf-8')).get('note', '') if Path('note.json').exists() else ''
-    S = tf['summary']; port = Port(s, tf); ev = evals_of(port, prev, tf); nav = nav_of(port, pnav, tf); total = nav[-1][1]; dd, wait, idx = dd_state(nav)
+    S = tf['summary']; port = Port(s, tf); ev = evals_of(port, prev, tf); nav = nav_of(port, pnav, tf); dd, wait, idx = dd_state(nav)
+    total = port.cash + sum((e['value'] or 0) if e['side'] == 'long' else 2 * (e['cost'] or 0) - (e['value'] or 0) for e in ev) + sum(sh * (close_on(tf, y) or 0) for y, sh in port.etf.items())
     orders, picks, table = orders_of(port, ev, tf, total, wait)
     spy = next(m for m in tf['market'] if m['sym'] == 'SPY'); same = prev.get('date') == S['last']
     stk = sum(e['value'] or 0 for e in ev); etf_v = sum(x['value'] or 0 for x in table)
