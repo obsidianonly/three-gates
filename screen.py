@@ -123,8 +123,15 @@ def partial_last(df, tk):
     return None
 
 
+def split_kind(r):
+    """s = แตกพาร์หรือรวมพาร์จริง จำนวนหุ้นเปลี่ยน (2 ต่อ 1, 3 ต่อ 2, 1 ต่อ 5, ปันผลเป็นหุ้น 5% หรือ 10%)
+    x = บริษัทแยกหุ้นลูกออกไป Yahoo บันทึกเป็นอัตราเศษแปลก ๆ เช่น 1.118 ราคาลดลงแต่จำนวนหุ้นเท่าเดิม"""
+    v = r if r >= 1 else 1 / r
+    return 's' if any(abs(v * k - round(v * k)) < 2e-4 * k for k in (1, 2, 3, 4)) or min(abs(v - 1.05), abs(v - 1.1)) < 1e-6 else 'x'
+
+
 def frame_splits(df, tk):
-    """วันที่และอัตราแตกพาร์ในตารางของ Yahoo เช่น [['2024-06-10', 10.0]]"""
+    """วันที่ อัตรา และชนิดของการแตกพาร์ในตารางของ Yahoo เช่น [['2024-06-10', 10.0, 's']]"""
     import pandas as pd
     if df is None or df.empty:
         return []
@@ -135,10 +142,10 @@ def frame_splits(df, tk):
     if 'Stock Splits' not in df.columns:
         return []
     s = df['Stock Splits'].dropna()
-    return [[pd.Timestamp(d).strftime('%Y-%m-%d'), round(float(v), 6)] for d, v in s.items() if v > 0 and v != 1]
+    return [[pd.Timestamp(d).strftime('%Y-%m-%d'), round(float(v), 6), split_kind(float(v))] for d, v in s.items() if v > 0 and v != 1]
 
 
-SPLITS = {}   # {ชื่อย่อ: [[วันที่, อัตรา], ...]} เติมตอนดาวน์โหลดราคา
+SPLITS = {}   # {ชื่อย่อ: [[วันที่, อัตรา, ชนิด], ...]} เติมตอนดาวน์โหลดราคา
 
 
 def meta_bar(s, day):

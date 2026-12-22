@@ -132,7 +132,10 @@ def test_splits_are_read_from_the_price_table():
     idx = pd.to_datetime(['2026-12-10', '2026-12-11'])
     cols = pd.MultiIndex.from_product([['AAPL'], ['Open', 'High', 'Low', 'Close', 'Volume', 'Dividends', 'Stock Splits']])
     df = pd.DataFrame([[10., 11., 9., 10.5, 1e6, 0., 0.], [5., 5.5, 4.5, 5.2, 2e6, 0., 2.]], index=idx, columns=cols)
-    assert SC.frame_splits(df, 'AAPL') == [['2026-12-11', 2.0]] and SC.frame_splits(df, 'MSFT') == []
+    assert SC.frame_splits(df, 'AAPL') == [['2026-12-11', 2.0, 's']] and SC.frame_splits(df, 'MSFT') == []
+    # อัตราจริงที่ Yahoo ส่งมาในปี 2026
+    assert [SC.split_kind(r) for r in (2, 25, 1.5, .2, .333333, 1.25, 1.1)] == ['s'] * 7
+    assert [SC.split_kind(r) for r in (1.272, 1.067, 2.39, 1.241, 1.061, .9535, 1.118, 1.057)] == ['x'] * 8
 
 
 def test_any_past_day_gives_the_same_answer_as_that_day(tmp_path):
