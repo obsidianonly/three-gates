@@ -115,7 +115,7 @@
 },
 "ALAB": {
 "in": true,
-"n": "ALAB",
+"n": "Astera Labs",
 "ndx": true,
 "s": "Information Technology"
 },
@@ -144,9 +144,10 @@
 "s": "Industrials"
 },
 "ALNY": {
-"in": true,
+"in": false,
+"left": "2026-12-22",
 "n": "ALNY",
-"ndx": true,
+"ndx": false,
 "s": "Health Care"
 },
 "AMAT": {
@@ -203,6 +204,12 @@
 "ndx": false,
 "s": "Information Technology"
 },
+"ANT": {
+"in": true,
+"n": "Anthropic, PBC",
+"ndx": true,
+"s": "Information Technology"
+},
 "AON": {
 "in": true,
 "n": "Aon plc",
@@ -252,7 +259,8 @@
 "s": "Consumer Discretionary"
 },
 "ARE": {
-"in": true,
+"in": false,
+"left": "2026-12-22",
 "n": "Alexandria Real Estate Equities",
 "ndx": false,
 "s": "Real Estate"
@@ -265,13 +273,13 @@
 },
 "ARM": {
 "in": true,
-"n": "ARM",
+"n": "Arm Holdings",
 "ndx": true,
 "s": "Information Technology"
 },
 "ASML": {
 "in": true,
-"n": "ASML",
+"n": "ASML Holding",
 "ndx": true,
 "s": "Information Technology"
 },
@@ -499,7 +507,7 @@
 },
 "CCEP": {
 "in": true,
-"n": "CCEP",
+"n": "Coca-Cola Europacific Partners",
 "ndx": true,
 "s": "Consumer Staples"
 },
@@ -720,9 +728,10 @@
 "s": "Information Technology"
 },
 "CRWV": {
-"in": true,
+"in": false,
+"left": "2026-12-22",
 "n": "CRWV",
-"ndx": true,
+"ndx": false,
 "s": "Information Technology"
 },
 "CSCO": {
@@ -920,14 +929,8 @@
 "DXCM": {
 "in": true,
 "n": "Dexcom",
-"ndx": true,
+"ndx": false,
 "s": "Health Care"
-},
-"EA": {
-"in": true,
-"n": "EA",
-"ndx": true,
-"s": ""
 },
 "EBAY": {
 "in": true,
@@ -1135,7 +1138,7 @@
 },
 "FER": {
 "in": true,
-"n": "FER",
+"n": "Ferrovial",
 "ndx": true,
 "s": "Industrials"
 },
@@ -1286,7 +1289,7 @@
 "GM": {
 "in": true,
 "n": "General Motors",
-"ndx": false,
+"ndx": true,
 "s": "Consumer Discretionary"
 },
 "GNRC": {
@@ -1382,7 +1385,7 @@
 "HLT": {
 "in": true,
 "n": "Hilton Worldwide",
-"ndx": false,
+"ndx": true,
 "s": "Consumer Discretionary"
 },
 "HON": {
@@ -1394,7 +1397,7 @@
 "HONA": {
 "in": true,
 "n": "Honeywell Aerospace",
-"ndx": false,
+"ndx": true,
 "s": "Industrials"
 },
 "HOOD": {
@@ -1465,7 +1468,7 @@
 },
 "IBM": {
 "in": true,
-"n": "IBM",
+"n": "International Business Machines",
 "ndx": false,
 "s": "Information Technology"
 },
@@ -1634,7 +1637,7 @@
 "KHC": {
 "in": true,
 "n": "Kraft Heinz",
-"ndx": true,
+"ndx": false,
 "s": "Consumer Staples"
 },
 "KIM": {
@@ -1658,7 +1661,7 @@
 "KMB": {
 "in": true,
 "n": "Kimberly-Clark",
-"ndx": false,
+"ndx": true,
 "s": "Consumer Staples"
 },
 "KMI": {
@@ -1738,6 +1741,12 @@
 "n": "Lockheed Martin",
 "ndx": false,
 "s": "Industrials"
+},
+"LNG": {
+"in": true,
+"n": "Cheniere Energy, Inc.",
+"ndx": false,
+"s": "Energy"
 },
 "LNT": {
 "in": true,
@@ -1820,7 +1829,7 @@
 "MCHP": {
 "in": true,
 "n": "Microchip Technology",
-"ndx": true,
+"ndx": false,
 "s": "Information Technology"
 },
 "MCK": {
@@ -1834,6 +1843,12 @@
 "n": "Moody's Corporation",
 "ndx": false,
 "s": "Financials"
+},
+"MDLN": {
+"in": true,
+"n": "Medline Inc.",
+"ndx": true,
+"s": "Health Care"
 },
 "MDLZ": {
 "in": true,
@@ -1849,7 +1864,7 @@
 },
 "MELI": {
 "in": true,
-"n": "MELI",
+"n": "Mercado Libre",
 "ndx": true,
 "s": "Consumer Discretionary"
 },
@@ -1902,7 +1917,8 @@
 "s": "Consumer Staples"
 },
 "MOS": {
-"in": true,
+"in": false,
+"left": "2026-12-22",
 "n": "Mosaic Company (The)",
 "ndx": false,
 "s": "Materials"
@@ -1928,7 +1944,7 @@
 "MRNA": {
 "in": true,
 "n": "Moderna",
-"ndx": false,
+"ndx": true,
 "s": "Health Care"
 },
 "MRSH": {
@@ -1951,7 +1967,7 @@
 },
 "MSCI": {
 "in": true,
-"n": "MSCI",
+"n": "MSCI Inc.",
 "ndx": false,
 "s": "Financials"
 },
@@ -1969,7 +1985,7 @@
 },
 "MSTR": {
 "in": true,
-"n": "MSTR",
+"n": "MicroStrategy",
 "ndx": true,
 "s": "Information Technology"
 },
@@ -1993,7 +2009,7 @@
 },
 "NBIS": {
 "in": true,
-"n": "NBIS",
+"n": "Nebius Group",
 "ndx": true,
 "s": "Information Technology"
 },
@@ -2126,7 +2142,7 @@
 "ODFL": {
 "in": true,
 "n": "Old Dominion",
-"ndx": true,
+"ndx": false,
 "s": "Industrials"
 },
 "OKE": {
@@ -2209,7 +2225,7 @@
 },
 "PDD": {
 "in": true,
-"n": "PDD",
+"n": "PDD Holdings",
 "ndx": true,
 "s": "Consumer Discretionary"
 },
@@ -2407,7 +2423,7 @@
 },
 "RKLB": {
 "in": true,
-"n": "RKLB",
+"n": "Rocket Lab",
 "ndx": true,
 "s": "Industrials"
 },
@@ -2426,6 +2442,12 @@
 "RMD": {
 "in": true,
 "n": "ResMed",
+"ndx": false,
+"s": "Health Care"
+},
+"ROIV": {
+"in": true,
+"n": "Roivant Sciences Ltd.",
 "ndx": false,
 "s": "Health Care"
 },
@@ -2491,7 +2513,7 @@
 },
 "SHOP": {
 "in": true,
-"n": "SHOP",
+"n": "Shopify",
 "ndx": true,
 "s": "Information Technology"
 },
@@ -2560,6 +2582,12 @@
 "n": "Solventum",
 "ndx": false,
 "s": "Health Care"
+},
+"SPCX": {
+"in": true,
+"n": "SpaceX",
+"ndx": true,
+"s": "Industrials"
 },
 "SPG": {
 "in": true,
@@ -2731,7 +2759,7 @@
 },
 "TRI": {
 "in": true,
-"n": "TRI",
+"n": "Thomson Reuters",
 "ndx": true,
 "s": "Industrials"
 },
@@ -2974,12 +3002,6 @@
 "n": "Waters Corporation",
 "ndx": false,
 "s": "Health Care"
-},
-"WBD": {
-"in": true,
-"n": "WBD",
-"ndx": true,
-"s": ""
 },
 "WDAY": {
 "in": true,
