@@ -1,14 +1,16 @@
 """พอร์ตเงา: พอร์ตจำลองสองพอร์ต (กฎใหม่ และกฎเดิม) เริ่มเงินต้น $10,000 เท่ากัน เดินไปข้างหน้าทีละวันด้วยราคาจริง
 ต่างจากผลย้อนหลังตรงที่กฎถูกล็อกไว้ก่อน แล้วค่อยเห็นราคา จึงใช้ตัดสินได้ว่ากฎใหม่ดีจริงหรือไม่
 
-ความจำอยู่ใน data/shadow.json: base คือสถานะก่อนวันล่าสุด now คือสถานะหลังวันล่าสุด
-รันซ้ำในวันเดียวกัน (รอบตรวจซ้ำก่อนตลาดเปิด) จะเริ่มจาก base แล้วคิดวันล่าสุดใหม่ด้วยข้อมูลที่ครบกว่า"""
+ความจำอยู่ใน data/shadow.json: สถานะของแต่ละพอร์ตหลังราคาปิดของหลายวันล่าสุด
+ทุกรอบจะย้อนไปคิดใหม่ REDO วันทำการล่าสุดด้วยข้อมูลชุดใหม่ เพราะปันผลและปริมาณซื้อขายของ Yahoo มักมาครบช้ากว่าหนึ่งวัน
+ถ้าไม่ย้อน พอร์ตเงาจะขาดปันผลที่มาช้าไปตลอด"""
 import rules as R
 from engine import Book, ok
 
 RULES = {'new': R.NEW, 'old': R.OLD}
 START = 10000.0
 YIELD = ('BIL', 'SGOV')
+REDO = 5
 
 
 def _bar(D, day):
@@ -27,55 +29,47 @@ def _fit(book, D):
             book.rescale(s, z.c[i] / ref)
 
 
-def _spy(D, a, b):
-    z = D['SPY']; return z.c[z.at(b)] / z.c[z.at(a)]
+def _interest(D, day, n=21):
+    """ดอกเบี้ยเงินสดต่อวัน: ค่าเฉลี่ย n วันของกองทุนตั๋วเงินคลัง ไม่นับวันที่ราคาลดเพราะปันผลที่ Yahoo ยังไม่ได้ปรับย้อนหลัง"""
+    z = next((D[y] for y in YIELD if y in D and D[y].at(day) is not None), None)
+    if z is None:
+        return 0.0
+    i = z.at(day); r = [z.c[k] / z.c[k - 1] - 1 for k in range(max(1, i - n + 1), i + 1)]; r = [x for x in r if x > -.001]
+    return sum(r) / len(r) if r else 0.0
 
 
 def update(st, D, spy, gs, sigs, last, log=print):
-    if not st:
-        st = {'version': 1, 'start': last, 'curve': [], 'books': {k: {'base': None, 'now': None, 'trades': []} for k in RULES}}
-    same = bool(st['curve']) and st['curve'][-1][0] == last
+    """sigs(วัน, ประตูตลาด) คืนสัญญาณของวันนั้น เรียกเฉพาะวันที่ประตูเปิด"""
+    if not st or st.get('version') != 2:             # ไฟล์รุ่นแรกเก็บสถานะไว้วันเดียว คิดใหม่ตั้งแต่วันเริ่ม
+        st = {'version': 2, 'start': (st or {}).get('start') or last, 'curve': [], 'books': {k: {'states': [], 'trades': []} for k in RULES}}
     if st['curve'] and st['curve'][-1][0] > last:
         return st                                   # ข้อมูลที่ได้มาเก่ากว่าที่จำไว้ ไม่ทำอะไร
-    prev = st['curve'][-2][0] if same and len(st['curve']) > 1 else (st['curve'][-1][0] if st['curve'] and not same else None)
-    curve = st['curve'][:-1] if same else st['curve']
-    if prev is None:
-        days = [last]
-    elif spy.at(prev) is None:
-        log('[shadow] ไม่มีราคาของวันล่าสุดที่จำไว้ ข้ามรอบนี้'); return st
-    else:
-        days = spy.d[spy.at(prev) + 1:]
-    yz = next((D[y] for y in YIELD if y in D), None)
-    cache = {}
+    L = spy.at(last); redo = spy.d[max(0, L - REDO + 1)]
+    known = [d for d, _ in st['books']['new']['states'] if d < redo and spy.at(d) is not None]; s0 = known[-1] if known else None
+    if s0 is None and spy.at(st['start']) is None:
+        log('[shadow] ไม่มีราคาของวันที่ต้องเริ่มคิด ข้ามรอบนี้'); return st
+    days = spy.d[(spy.at(s0) + 1 if s0 else spy.at(st['start'])):L + 1]
+    cache, path = {}, {}
     for k, r in RULES.items():
-        b = st['books'][k]; s0 = b['base'] if same else b['now']
-        book = Book(r, START, state=s0)
-        if same:
-            b['trades'] = [t for t in b['trades'] if t['exit'] != last]
+        b = st['books'][k]; keep = [x for x in b['states'] if s0 and x[0] <= s0]
+        book = Book(r, START, state=_copy(keep[-1][1]) if keep else None); tr = [t for t in b['trades'] if s0 and t['exit'] <= s0]; path[k] = {}
+        if book.last:
+            _fit(book, D)
         for d in days:
-            i = spy.at(d); g = bool(gs[i])
+            g = bool(gs[spy.at(d)])
             if d not in cache:
                 cache[d] = sigs(d, g) if g else []
-            if book.last:
-                _fit(book, D)
-            b['base'] = _copy(book.state()) if book.last else None
-            y = 0.0
-            if yz and book.last and yz.at(d) is not None and yz.at(book.last) is not None:
-                y = yz.c[yz.at(d)] / yz.c[yz.at(book.last)] - 1
-            book.step(d, _bar(D, d), cache[d], g, y)
-            b['trades'] += [{**t, 'buy': round(t['buy'], 4), 'sell': round(t['sell'], 4), 'r': None if t['r'] is None else round(t['r'], 2),
-                             'pnl': round(t['pnl'], 2), 'cost': round(t['cost'], 2), 'eq0': None} for t in book.trades]
-            book.trades = []
-            b.setdefault('path', {})[d] = round(book.eq, 2)
-        b['now'] = _copy(book.state())
-    v = curve[-1][3] if curve else START; at = curve[-1][0] if curve else None
-    for d in days:
-        v = v * _spy(D, at, d) if at else START
-        curve.append([d, st['books']['new']['path'][d], st['books']['old']['path'][d], round(v, 2)]); at = d
-    for b in st['books'].values():
-        b.pop('path', None)
+            book.step(d, _bar(D, d), cache[d], g, _interest(D, d) if book.last else 0.0)
+            tr += [{**t, 'buy': round(t['buy'], 4), 'sell': round(t['sell'], 4), 'r': None if t['r'] is None else round(t['r'], 2),
+                    'pnl': round(t['pnl'], 2), 'cost': round(t['cost'], 2), 'eq0': None} for t in book.trades]
+            book.trades = []; path[k][d] = round(book.eq, 2); keep.append([d, _copy(book.state())])
+        b['trades'], b['states'] = tr, keep[-REDO - 1:]
+    curve = [r for r in st['curve'] if s0 and r[0] <= s0] + [[d, path['new'][d], path['old'][d], START] for d in days]
+    a = next(i for i, r in enumerate(curve) if spy.at(r[0]) is not None); v0, p0 = curve[a][3], spy.c[spy.at(curve[a][0])]
+    for r in curve[a:]:                              # SPY คิดใหม่ทั้งเส้นจากราคาที่ปรับปันผลล่าสุด
+        r[3] = round(v0 * spy.c[spy.at(r[0])] / p0, 2)
     st['curve'] = curve
-    log(f'[shadow] {last} กฎใหม่ {curve[-1][1]:,.2f} กฎเดิม {curve[-1][2]:,.2f} SPY {curve[-1][3]:,.2f}')
+    log(f'[shadow] {last} กฎใหม่ {curve[-1][1]:,.2f} กฎเดิม {curve[-1][2]:,.2f} SPY {curve[-1][3]:,.2f} (คิดใหม่ {len(days)} วัน)')
     return st
 
 
@@ -88,7 +82,7 @@ def public(st):
     """ส่วนที่แดชบอร์ดใช้: เส้นมูลค่า หุ้นที่ถือตอนนี้ และไม้ที่ปิดแล้ว"""
     out = {'start': st['start'], 'curve': st['curve'], 'books': []}
     for k, r in RULES.items():
-        b = st['books'][k]; s = b['now'] or {}; tr = b['trades']; eq = s.get('eq') or START
+        b = st['books'][k]; s = b['states'][-1][1] if b['states'] else {}; tr = b['trades']; eq = s.get('eq') or START
         rs = [t['r'] for t in tr if t['r'] is not None]
         out['books'].append({
             'id': k, 'name': r['name'], 'eq': round(eq, 2), 'cash_pct': round(s.get('cash', START) / eq, 4), 'n': len(s.get('pos', {})), 'pend': [o['sym'] for o in s.get('pend', [])],
