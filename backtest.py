@@ -124,6 +124,38 @@ def many(ids, day0=FROM):
     return out
 
 
+# ---------- ซื้อเต็มหุ้น กับ เศษหุ้น และการตั้ง stop ----------
+
+W_DAYS, W_SEEDS = 756, int(os.environ.get('W_SEEDS', '8'))
+_w = lambda n, **k: dict(R.NEW if n == 20 else R.NEW10, whole=True, cap1=R.CAP[n], **k)
+WHOLE = {'frac': ('เศษหุ้น', R.NEW, 3000), 'w2': ('เต็มหุ้น ทุน $2,000', _w(20), 2000), 'w3': ('เต็มหุ้น ทุน $3,000', _w(20), 3000), 'w5': ('เต็มหุ้น ทุน $5,000', _w(20), 5000),
+         'w10': ('เต็มหุ้น ทุน $10,000', _w(20), 10000), 'w3n10': ('เต็มหุ้น ทุน $3,000 ถือ 10 ตัว', _w(10), 3000), 'w3net': ('เต็มหุ้น ทุน $3,000 ตั้ง stop ใต้จุดขาย 2 ATR', _w(20, net=R.NET), 3000),
+         'w3touch': ('เต็มหุ้น ทุน $3,000 ตั้ง stop ที่จุดขายพอดี', _w(20, exit='touch'), 3000)}
+
+
+def one_whole(a):
+    k, i0, seed = a; _, rules, cap = WHOLE[k]; S = P.sigs(); rng = random.Random(seed * 1000003 + i0)
+    c0 = pk = cap * P.mid[i0] / P.mid[-1]; b = Book(rules, c0); dd = nh = 0.0       # ปรับทุนตามราคากลางของหุ้นในดัชนี ให้ซื้อหุ้นได้พอ ๆ กับทุนนั้นในวันนี้
+    for i in range(i0, i0 + W_DAYS):
+        sg = [x for x in S[i] if rng.random() >= SKIP] if P.gate[i] else []
+        b.step(P.dates[i], P.bar(i), sg, P.gate[i], P.yld[i] if i > i0 else 0.0, last_day=i == i0 + W_DAYS - 1)
+        pk = max(pk, b.eq); dd = min(dd, b.eq / pk - 1); nh += len(b.pos)
+    return k, i0, seed, (b.eq / c0) ** (252 / W_DAYS) - 1, dd, nh / W_DAYS, b.skip
+
+
+def whole_test():
+    """เริ่มลงทุนทุกไตรมาสตั้งแต่ปี 2008 ครั้งละ 3 ปี แล้วเฉลี่ย ใช้ราคาหุ้นที่ซื้อขายกันจริงในวันนั้น (ผลเริ่มวันเดียวบอกอะไรไม่ได้ เพราะพอร์ตโตแล้วการปัดเศษจะหายไปเอง)"""
+    st0 = sorted({P.at(d) for y in range(int(FROM[:4]), int(P.dates[-1][:4]) + 1) for q in (1, 4, 7, 10) for d in [f'{y}-{q:02d}-01'] if d <= P.dates[-1]}); st0 = [i for i in st0 if i + W_DAYS <= P.n]
+    with ProcessPoolExecutor(os.cpu_count()) as ex:
+        res = list(ex.map(one_whole, [(k, i, s) for k in WHOLE for i in st0 for s in range(W_SEEDS)], chunksize=16))
+    base = {(i, s): c for k, i, s, c, *_ in res if k == 'frac'}; rows = []
+    for k, (name, _, cap) in WHOLE.items():
+        x = [r for r in res if r[0] == k]; d = [stt.mean(r[3] - base[r[1], r[2]] for r in x if r[1] == i) for i in st0]
+        rows.append({'id': k, 'name': name, 'cap': cap, 'cagr': fnum(stt.mean(r[3] for r in x)), 'maxdd': fnum(stt.mean(r[4] for r in x)), 'names': fnum(stt.mean(r[5] for r in x), 1), 'dear': fnum(stt.mean(r[6] for r in x) * 252 / W_DAYS, 0),
+                     'diff': fnum(stt.mean(d)), 'worse': fnum(sum(z < 0 for z in d) / len(d))})
+    return {'rows': rows, 'starts': len(st0), 'years': 3, 'seeds': W_SEEDS, 'from': P.dates[st0[0]], 'to': P.dates[st0[-1] + W_DAYS - 1]}
+
+
 # ---------- หุ้นทีละตัว ----------
 
 def per_stock(P, uni, day0=FROM):
@@ -300,6 +332,9 @@ def main():
         log(f"[backtest] {v['id']:10s} {v['cagr']:.2%} ({v['lo']:.1%} ถึง {v['hi']:.1%}) ลงลึกสุด {v['maxdd']:.1%} ไม้ต่อปี {v['npy']:.0f} ลงทุน {v['exposure']:.0%}")
     vt = {'none': 'vol0', 'v12': 'new', 'v15': 'vol15'}
     vol_test = [{'id': a, 'name': names[b] if a != 'v12' else 'ปริมาณ 1.2 เท่าขึ้นไป (ใช้อยู่)', 'current': a == 'v12', 'cagr': M[b]['cagr'], 'maxdd': M[b]['maxdd'], 'trades_per_year': M[b]['npy']} for a, b in vt.items()]
+    wt = whole_test()
+    for w in wt['rows']:
+        log(f"[backtest] {w['id']:8s} {w['cagr']:.2%} ลงลึกสุด {w['maxdd']:.1%} ต่างจากเศษหุ้น {w['diff']:+.2%} แย่กว่าใน {w['worse']:.0%} ของช่วง ถือ {w['names']} ตัว แพงเกิน {w['dear']:.0f} ครั้งต่อปี")
     d, v = res['new'][0], res['new'][1]; vo = res['old'][1]
     ys, yo, yp = yearly(v, d), yearly(vo, d), yearly(spy, d)
     years = [{'year': y, 'sys': fnum(ys[y]), 'old': fnum(yo[y]), 'spy': fnum(yp[y])} for y in sorted(ys)]
@@ -328,7 +363,7 @@ def main():
             {'label': 'ช่วงผลลัพธ์', 'value': f'สุ่มข้ามสัญญาณ 15% จำนวน {SEEDS} รอบ ตัวเลขกลางคือค่ามัธยฐาน ช่วงคือ 5% ถึง 95%'}, {'label': 'ข้อจำกัด', 'value': ndx_only + ' ไม่มีตัวกรองวันประกาศงบ'},
             code('backtest.py'), code('engine.py'), code('rules.py'), code('pit.py')]
     SC.write_json(OUT, {'version': 2, 'made': made, 'summary': dict(sm['new'], med=M['new']), 'old': dict(sm['old'], med=M['old']), 'variants': variants, 'plans': plans, 'years': years, 'curve': curve,
-                        'rbuckets': [{'id': i, 'bucket': n, 'n': sum(1 for r in rs if f(r))} for i, (n, f) in enumerate(bk)], 'vol_test': vol_test, 'etf': etf, 'etf_period': per,
+                        'rbuckets': [{'id': i, 'bucket': n, 'n': sum(1 for r in rs if f(r))} for i, (n, f) in enumerate(bk)], 'vol_test': vol_test, 'whole': wt, 'etf': etf, 'etf_period': per,
                         'recent': [dict(t, buy=fnum(t['buy'], 2), sell=fnum(t['sell'], 2), r=fnum(t['r'], 2), pnl=fnum(t['pnl'], 2), cost=None, eq0=None) for t in res['new'][3][-40:][::-1]], 'meta': meta})
     SC.write_json(OUT.with_name('bt_stocks.json'), {'version': 2, 'made': made, 'rows': ps})
     af = after_sale(P)

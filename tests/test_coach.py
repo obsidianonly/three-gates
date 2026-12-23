@@ -90,14 +90,50 @@ def test_spin_off_moves_the_levels_but_not_the_share_count(tmp_path, monkeypatch
 
 def test_buys_follow_size_sector_and_cash(tmp_path, monkeypatch, capsys):
     sig = [(f'S{i}', 'เทค' if i < 7 else f'g{i}', 1 - i / 100, True) for i in range(9)]; px = {s[0]: [40.0] for s in sig}
-    f, c, _ = go(tmp_path, monkeypatch, capsys, tf(px, sig=sig), tf={'cash': 3000})
+    f, c, _ = go(tmp_path, monkeypatch, capsys, tf(px, sig=sig), tf={'cash': 3000, 'whole': False})
     buy = [o for o in c['orders'] if o['k'] == 'buy']
     assert [o['sym'] for o in buy] == ['S0', 'S1', 'S2', 'S3', 'S4', 'S7', 'S8'] and all(o['usd'] == 150 for o in buy) and buy[0]['limit'] == 41 and buy[0]['stop'] == 37
     assert 'ครบ 5 ตัว' in next(q for q in c['picks'] if q['sym'] == 'S5')['why_not']
-    f, c, _ = go(tmp_path, monkeypatch, capsys, tf(px, sig=sig), tf={'cash': 3000, 'n': 10})
+    f, c, _ = go(tmp_path, monkeypatch, capsys, tf(px, sig=sig), tf={'cash': 3000, 'n': 10, 'whole': False})
     assert [o['usd'] for o in c['orders']][:3] == [300, 300, 300] and sum(o['sym'] in ('S0', 'S1', 'S2', 'S3') for o in c['orders']) == 3
     f, c, _ = go(tmp_path, monkeypatch, capsys, tf(px, sig=sig[:3]), tf={})
     assert not c['orders'] and 'ยังไม่ได้ใส่เงิน' in c['picks'][0]['why_not']
+
+
+
+def test_whole_shares_are_the_default(tmp_path, monkeypatch, capsys):
+    px = {'A': [40.0], 'B': [139.0], 'C': [299.0], 'D': [310.0], 'E': [20.0]}; sig = [(s, s, 1 - i / 10, True) for i, s in enumerate(px)]      # ลิมิตคือราคาบวก 1
+    f, c, _ = go(tmp_path, monkeypatch, capsys, tf(px, sig=sig), tf={'cash': 3000})
+    o = {x['sym']: x for x in c['orders']}; q = {x['sym']: x for x in c['picks']}
+    assert {s: x['sh'] for s, x in o.items()} == {'A': 4, 'B': 1, 'C': 1, 'E': 7} and o['C']['usd'] == 300 and all(isinstance(x['sh'], int) for x in o.values())
+    assert o['B']['text'] == 'ซื้อ B 1 หุ้น คำสั่งลิมิต $140.00 อายุวันเดียว ใช้เงินราว $140' and 'ใช้ $132.00' in o['B']['why']                # จุดขายแรก 136 stop กันเหตุร้ายอีก 2 ATR
+    assert q['D']['why_not'] == 'หุ้นละ $311 เกิน 10% ของพอร์ต ($300)' and c['account']['whole'] and c['account']['cap_usd'] == 300
+    f, c, _ = go(tmp_path, monkeypatch, capsys, tf(px, sig=sig), tf={'cash': 3000, 'n': 10})
+    assert {x['sym']: x['sh'] for x in c['orders']} == {'A': 7, 'B': 2, 'C': 1, 'D': 1, 'E': 14} and c['account']['cap_usd'] == 450            # 10 ตัว เป้า 300 เพดาน 15%
+
+
+def test_whole_shares_stop_when_the_money_runs_out(tmp_path, monkeypatch, capsys):
+    px = {'A': [200.0], 'B': [190.0], 'C': [60.0]}; sig = [(s, s, 1 - i / 10, True) for i, s in enumerate(px)]
+    s = {'cash': 300, 'positions': [pos('H', D[-9], 100, 27)]}                                                      # พอร์ต 3,000 เหลือเงินสด 300
+    f, c, _ = go(tmp_path, monkeypatch, capsys, tf({'H': [100.0], **px}, sig=sig), tf=s); q = {x['sym']: x for x in c['picks']}
+    assert [(x['sym'], x['sh']) for x in c['orders']] == [('A', 1), ('C', 1)] and 'หนึ่งหุ้น' in q['B']['why_not'] and sum(x['usd'] for x in c['orders']) <= 300
+
+
+def test_holdings_show_a_safety_stop_far_below_the_exit(tmp_path, monkeypatch, capsys):
+    f, c, _ = go(tmp_path, monkeypatch, capsys, tf({'A': [100, 100, 101]}), tf={'cash': 800, 'positions': [pos('A', D[-3], 100, 2)]})
+    assert c['evals'][0]['stop'] == 96 and c['evals'][0]['net'] == 92
+    f, c, _ = go(tmp_path, monkeypatch, capsys, tf({'A': [100, 98, 95.9]}), tf={'cash': 800, 'positions': [pos('A', D[-3], 100, 2)]})
+    assert c['evals'][0]['net'] is None and 'ยกเลิกก่อน' in c['orders'][0]['why']
+
+
+def test_evening_tells_when_the_number_of_shares_changes(tmp_path, monkeypatch, capsys):
+    px = {'A': [40.0], 'B': [40.0]}; late = '2026-12-22T12:20:00+00:00'; s = {'cash': 200, 'positions': [pos('H', D[-9], 100, 28)]}
+    f, c, n = go(tmp_path, monkeypatch, capsys, tf({'H': [100.0], **px}, sig=[('B', 'y', .5, True)]), tf=s); assert [(x['sym'], x['sh']) for x in c['orders']] == [('B', 4)]
+    f, e, _ = go(tmp_path, monkeypatch, capsys, tf({'H': [100.0], **px}, sig=[('A', 'x', 1, True), ('B', 'y', .5, True)], at=late), 'evening', tf=s, coach=c, nav=n)
+    assert [(x['sym'], x['sh']) for x in e['orders']] == [('A', 4)] and [(x['c'], x['sym']) for x in f['changed']] == [('เพิ่ม', 'A'), ('ยกเลิก', 'B')]
+    s['cash'] = 260; f, c, n = go(tmp_path, monkeypatch, capsys, tf({'H': [100.0], **px}, sig=[('B', 'y', .5, True)]), tf=s)
+    f, e, _ = go(tmp_path, monkeypatch, capsys, tf({'H': [100.0], **px}, sig=[('A', 'x', 1, True), ('B', 'y', .5, True)], at=late), 'evening', tf=s, coach=c, nav=n)
+    assert [(x['sym'], x['sh']) for x in e['orders']] == [('A', 4), ('B', 2)] and [(x['c'], x['text'][:12]) for x in f['changed']] == [('เพิ่ม', 'ซื้อ A 4 หุ้'), ('เพิ่ม', 'ซื้อ B 2 หุ้'), ('ยกเลิก', 'ซื้อ B 4 หุ้')]
 
 
 def test_plan_orders_and_parking(tmp_path, monkeypatch, capsys):
@@ -113,8 +149,10 @@ def test_plan_orders_and_parking(tmp_path, monkeypatch, capsys):
     assert [(x['k'], x['sym']) for x in c['orders']] == [('etf-sell', 'GLD'), ('etf-buy', 'SGOV')]
     # มีสัญญาณหุ้น เงินสดไม่พอ ต้องขายเงินที่พักไว้ก่อน ขนาดต่อตัวคือ 5% ของส่วนหุ้น 40%
     sig = [(f'S{i}', f'g{i}', 1 - i / 100, True) for i in range(4)]
-    f, c, _ = go(tmp_path, monkeypatch, capsys, tf({s[0]: [40.0] for s in sig}, sig=sig, on=('GLD', 'VTI')), tf={'cash': 150, 'etx': etx, 'plan': plan})
+    f, c, _ = go(tmp_path, monkeypatch, capsys, tf({s[0]: [40.0] for s in sig}, sig=sig, on=('GLD', 'VTI')), tf={'cash': 150, 'etx': etx, 'plan': plan, 'whole': False})
     assert c['orders'][0]['sym'] == 'SGOV' and c['orders'][0]['k'] == 'etf-sell' and [x['usd'] for x in c['orders'][1:]] == [60] * 4
+    f, c, _ = go(tmp_path, monkeypatch, capsys, tf({s[0]: [140.0] for s in sig}, sig=sig, on=('GLD', 'VTI')), tf={'cash': 150, 'etx': etx, 'plan': plan})
+    assert [(x['k'], x.get('sh')) for x in c['orders'][1:]] == [('buy', 1)] * 4 and c['orders'][0]['usd'] >= 4 * 141 - 150      # เต็มหุ้น: เป้า 60 แต่ซื้อได้หนึ่งหุ้นถ้าไม่เกิน 10% ของพอร์ตทั้งหมด
 
 
 def test_deposit_is_not_profit_and_pause_after_big_drop(tmp_path, monkeypatch, capsys):

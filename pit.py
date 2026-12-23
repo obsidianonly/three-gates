@@ -114,6 +114,9 @@ class Panel:
         self.volx = np.nan_to_num((F(V) / F(V).shift(1).rolling(50).mean()).values, nan=0.0)
         self.rs = np.nan_to_num(r6.values, nan=-9.0)
         self.O, self.L, self.C, self.A = O, L, C, A.values
+        with np.errstate(all='ignore'):
+            self.K = RAW / C                             # ราคาที่ซื้อขายกันจริงในวันนั้น หารราคาที่ปรับย้อนหลังแล้ว ใช้คิดจำนวนหุ้นเต็ม
+            self.mid = [float(np.nanmedian(x[m])) if (m & ~np.isnan(x)).any() else float('nan') for x, m in zip(RAW, M)]     # ราคากลางของหุ้นในดัชนี
 
     def sigs(self, vol_min=R.GATE['vol_min'], brk=None):
         """รายการสัญญาณของทุกวัน เรียงจากแรงที่สุด"""
@@ -124,7 +127,7 @@ class Panel:
             out = []
             for i in range(self.n):
                 js = sorted(np.flatnonzero(B[i]), key=lambda j: -self.rs[i, j])
-                out.append([{'sym': self.cols[j], 'sec': self.sector[self.cols[j]], 'c': float(self.C[i, j]), 'atr': float(self.A[i, j])} for j in js])
+                out.append([{'sym': self.cols[j], 'sec': self.sector[self.cols[j]], 'c': float(self.C[i, j]), 'atr': float(self.A[i, j]), 'k': float(self.K[i, j])} for j in js])
             self._sig_lists[key] = out
         return self._sig_lists[key]
 

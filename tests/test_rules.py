@@ -24,3 +24,11 @@ def test_last_session():
 def test_plans_add_up():
     for p in R.PLANS.values():
         assert abs(sum(p.values()) - 1) < 1e-9
+
+
+def test_whole_shares_round_to_nearest_within_the_caps():
+    f = lambda price, amt=150, cap=300, room=3000: R.shares(amt, price, cap, room)
+    assert f(40) == 4 and f(45) == 3 and f(100) == 2                     # 3.75 ปัดเป็น 4, 3.33 ปัดเป็น 3, 1.5 ปัดเป็น 2
+    assert f(140) == 1 and f(299) == 1 and f(300) == 1                   # หุ้นแพงกว่าเป้า ซื้อหนึ่งหุ้นได้ถ้าไม่เกินเพดาน
+    assert f(300.01) == 0 and f(900) == 0                                # เกินเพดานต่อตัว ข้าม
+    assert f(40, room=100) == 2 and f(40, room=39) == 0 and f(40, room=-5) == 0       # เงินที่เหลือไม่พอ

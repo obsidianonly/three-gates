@@ -161,6 +161,7 @@ class Port:
         self.cash = c if c is not None else (eq or 0) - sum(p['cost'] for p in self.pos)   # ฉบับเก่าเก็บมูลค่าพอร์ตรวม
         self.n = 10 if num(s.get('n')) == 10 else 20
         self.rule = tf['rules']['new10' if self.n == 10 else 'new']
+        self.whole, self.cap = s.get('whole') is not False, R.CAP[self.n]                 # ซื้อเต็มหุ้น (ค่าเริ่มต้น) และเพดานต่อตัว
         pl = as_dict(s.get('plan')); w = as_dict(pl.get('w'))
         self.plan_on = bool(pl.get('on'))
         self.w = {k: (num(w.get(k)) or 0) / 100 for k in ('stock', 'spy', 'multi', 'gold')} if self.plan_on and w else dict(R.PLANS['stock'])
@@ -274,6 +275,7 @@ def evals_of(port, prev, tf):
     rows = {r['sym']: r for r in tf['stocks']}; et = {r['sym']: r for r in tf['etfs']}; old = {e.get('id'): e for e in as_list(prev.get('evals')) if isinstance(e, dict)}
     out = []
     for p in port.pos:
+        a = next((x[1] for x in reversed(tf['track']['data'].get(p['sym']) or []) if x and x[1]), None)
         p['f_all'] = port.ratio(p['sym'], '0000'); p['init_in0'], p['cur_in0'] = r2(p['init_in'] and p['init_in'] * (p['split'] or 1)), r2(p['cur_in'] and p['cur_in'] * (p['split'] or 1))
         z = rope(p, old.get(p['id']), tf); c = close_on(tf, p['sym']); q = rows.get(p['sym']) or {}; e = et.get(p['sym']) or {}; sg = 1 if p['side'] == 'long' else -1
         w = [z['warn']] if z['warn'] else []
@@ -287,7 +289,7 @@ def evals_of(port, prev, tf):
             w.append('บริษัทแยกหุ้นลูกออกมา ระบบปรับราคาซื้อและเชือกให้แล้ว แต่ไม่ได้นับหุ้นลูก ขายหุ้นลูกแล้วแก้ยอดเงินสดให้ตรงกับแอป')
         if c and abs(c / p['fill'] - 1) > 0.65 and not p['split']:
             w.append('ราคาที่กรอกห่างจากราคาตลาดมาก ตรวจราคาและจำนวนหุ้นอีกครั้ง')
-        out.append(dict(base, stop=r2(st), stop_prev=r2(z['was']), moved=r2(st - z['was']) if z['was'] is not None else None, init_stop=r2(z['init']), ext=r2(z['ext']), k=R.NEW['k_open'],
+        out.append(dict(base, stop=r2(st), net=r2(st - R.NET * a) if a and sg > 0 and not z['sell'] else None, stop_prev=r2(z['was']), moved=r2(st - z['was']) if z['was'] is not None else None, init_stop=r2(z['init']), ext=r2(z['ext']), k=R.NEW['k_open'],
                         stop_gap=r2(sg * (c - st) / c, 4) if c else None, r_mult=r2(sg * (c - p['fill']) / r0) if c and r0 else None, safe=(st >= p['fill']) if sg > 0 else (st <= p['fill']),
                         sell=z['sell'], new=z['new'], earn=q.get('earn', ''), earn_days=q.get('earn_days'), last_date=tf['track']['dates'][-1], path=z['path'], warn=' / '.join(w)))
     return out
@@ -362,12 +364,13 @@ def orders_of(port, evals, tf, total, dd_wait):
         if e.get('sell'):
             side = 'ขาย' if e['side'] == 'long' else 'ซื้อคืน'; cash += (e['value'] or 0) * (1 - port.fee) if e['side'] == 'long' else 0
             orders.append({'k': 'sell', 'sym': e['sym'], 'id': e['id'], 'sh': e['shares'], 'px': e['close'], 'usd': e['value'],
-                           'text': f"{side} {e['sym']} ทั้งหมด {e['shares']:,.4g} หุ้น ตอนตลาดเปิด (คำสั่งราคาตลาด)", 'why': f"ราคาปิด {money(e['close'])} ต่ำกว่าจุดขาย {money(e['stop'])}"})
+                           'text': f"{side} {e['sym']} ทั้งหมด {e['shares']:,.4g} หุ้น ตอนตลาดเปิด (คำสั่งราคาตลาด)", 'why': f"ราคาปิด {money(e['close'])} ต่ำกว่าจุดขาย {money(e['stop'])}" + (' ถ้าตั้ง stop ค้างไว้ในแอป ให้ยกเลิกก่อน' if port.whole and e['side'] == 'long' else '')})
     held = {e['sym'] for e in evals}; n = len(evals); sec = {}
     for e in evals:
         if e['sector'] and e['sector'] != 'ETF':
             sec[e['sector']] = sec.get(e['sector'], 0) + 1
     size = rule['size'] * base; sgov = port.etf.get('SGOV', 0) * (close_on(tf, 'SGOV') or 0); need = 0.0; left = cash + sgov
+    capd = port.cap * total; room = base - sum(e['value'] or 0 for e in evals if e['side'] == 'long' and not e.get('sell'))      # เพดานต่อตัว และเงินส่วนหุ้นที่ยังไม่ได้ใช้
     for r in sorted((r for r in tf['stocks'] if r['sig']), key=lambda r: -r['ret6']):
         q = {k: r.get(k) for k in ('sym', 'name', 'sector', 'close', 'atr', 'limit', 'stop_dist', 'rs', 'ret6', 'from_hi', 'hi50', 'sma50', 'sma200', 'slope200', 'adv_m', 'volx', 'earn', 'earn_days', 'earn_known')}
         q.update(stop=r['stop_at_limit'], cost=None, shares=None, risk_usd=None, take=False, why_not='')
@@ -381,14 +384,23 @@ def orders_of(port, evals, tf, total, dd_wait):
             q['why_not'] = f"ถือครบ {rule['max_pos']} ตัวแล้ว"
         elif sec.get(r['sector'], 0) >= rule['max_sec']:
             q['why_not'] = f"กลุ่ม{r['sector']}ถือครบ {rule['max_sec']} ตัวแล้ว"
-        elif left < size * .2 or size < 1:
+        elif port.whole and r['limit'] > capd:
+            q['why_not'] = f"หุ้นละ {usd(r['limit'])} เกิน {port.cap:.0%} ของพอร์ต ({usd(capd)})"
+        elif port.whole and R.shares(size, r['limit'], capd, min(room, left / (1 + port.fee))) < 1:
+            q['why_not'] = 'เงินว่างไม่พอซื้อหนึ่งหุ้น'
+        elif not port.whole and (left < size * .2 or size < 1):
             q['why_not'] = 'เงินว่างไม่พอ'
         else:
-            amt = min(size, left / (1 + port.fee)); sh = amt / r['limit']; left -= amt * (1 + port.fee); need += amt * (1 + port.fee)
+            if port.whole:
+                sh = R.shares(size, r['limit'], capd, min(room, left / (1 + port.fee))); amt = sh * r['limit']
+            else:
+                amt = min(size, left / (1 + port.fee)); sh = amt / r['limit']
+            left -= amt * (1 + port.fee); need += amt * (1 + port.fee); room -= amt; net = r['stop_at_limit'] - R.NET * r['atr']
             q.update(take=True, cost=round(amt), shares=r2(sh, 4), risk_usd=r2(sh * r['stop_dist'])); n += 1; sec[r['sector']] = sec.get(r['sector'], 0) + 1
             orders.append({'k': 'buy', 'sym': r['sym'], 'usd': round(amt), 'sh': r2(sh, 4), 'limit': r['limit'], 'stop': r['stop_at_limit'],
-                           'text': f"ซื้อ {r['sym']} เป็นเงิน {usd(amt)} (ราว {sh:,.4g} หุ้น) คำสั่งลิมิต {money(r['limit'])} อายุวันเดียว",
-                           'why': f"ผ่านครบสามประตู จุดขายแรกราว {money(r['stop_at_limit'])}" + ('' if r['earn_known'] else ' ตรวจวันประกาศงบก่อนส่ง')})
+                           'text': f"ซื้อ {r['sym']} {sh:,} หุ้น คำสั่งลิมิต {money(r['limit'])} อายุวันเดียว ใช้เงินราว {usd(amt)}" if port.whole else
+                                   f"ซื้อ {r['sym']} เป็นเงิน {usd(amt)} (ราว {sh:,.4g} หุ้น) คำสั่งลิมิต {money(r['limit'])} อายุวันเดียว",
+                           'why': f"ผ่านครบสามประตู จุดขายแรกราว {money(r['stop_at_limit'])}" + (f' ถ้าจะตั้ง stop กันเหตุร้าย ใช้ {money(net)}' if port.whole else '') + ('' if r['earn_known'] else ' ตรวจวันประกาศงบก่อนส่ง')})
         picks.append(q)
     table = etf_table(port, tf, total) if total else []; etf_orders = []
     if port.plan_on and total:
@@ -448,7 +460,7 @@ def run(path, mode):
               'slope200': spy['slope200'], 'n_g2': S['n_g2'], 'gate_changed': (bool(pm.get('gate_changed')) if same else pm.get('gate') not in (None, S['gate']))}
     day = idx[-1] / idx[-2] - 1 if len(idx) > 1 else 0
     account = {'total': r2(total), 'cash': r2(port.cash), 'stocks': r2(stk), 'etf': r2(etf_v), 'positions': len(ev), 'max_pos': port.rule['max_pos'], 'size_usd': round(port.rule['size'] * total * port.w['stock']) if port.known else None, 'known': port.known,
-               'day': r2(day, 4), 'since': nav[0][0], 'ret': r2(idx[-1] / 100 - 1, 4), 'spy_ret': r2(nav[-1][3] / nav[0][3] - 1, 4), 'dd': r2(dd, 4), 'wait': wait, 'plan_on': port.plan_on}
+               'whole': port.whole, 'cap_usd': round(port.cap * total) if port.known else None, 'day': r2(day, 4), 'since': nav[0][0], 'ret': r2(idx[-1] / 100 - 1, 4), 'spy_ret': r2(nav[-1][3] / nav[0][3] - 1, 4), 'dd': r2(dd, 4), 'wait': wait, 'plan_on': port.plan_on}
     blocked = [{'sym': r['sym'], 'why': r['block']} for r in tf['stocks'] if r['g2'] and r['brk'] and r['block']]
     stale = R.last_session(now).isoformat() > S['last']
     coach = {'v': 2, 'date': S['last'], 'computed': S['computed'], 'made_at': now.isoformat(timespec='seconds'), 'for': S['next_session'], 'stale': stale, 'market': market, 'account': account, 'orders': orders, 'picks': picks, 'blocked': blocked,
@@ -458,11 +470,12 @@ def run(path, mode):
     if mode == 'evening' and fresh:
         a = {KEY(o): o for o in as_list(prev.get('orders')) if isinstance(o, dict) and o.get('k')} if same else {}; b = {KEY(o): o for o in orders}
         done = {('buy', p['sym']) for p in port.pos if p['entryDate'] > S['last']} | {(k, x['sym']) for x in port.etx if x['d'] > S['last'] for k in ('etf-buy', 'etf-sell')} | {('sell', t['sym']) for t in port.trades if t['b'] > S['last']}
+        more = {k for k, o in b.items() if k in a and k not in done and o['k'] == 'buy' and port.whole and num(a[k].get('sh')) != o['sh']}      # หุ้นตัวเดิมแต่จำนวนเปลี่ยน: ยกเลิกแล้วส่งใหม่
         for k, o in b.items():
-            if k not in a and k not in done:
+            if (k not in a or k in more) and k not in done:
                 changed.append({'c': 'เพิ่ม', 'k': o['k'], 'sym': o['sym'], 'text': o['text']})
         for k, o in a.items():
-            if k not in b and k not in done and o['k'] in ('buy', 'sell'):
+            if (k not in b or k in more) and k not in done and o['k'] in ('buy', 'sell'):
                 changed.append({'c': 'ยกเลิก', 'k': o['k'], 'sym': o['sym'], 'text': o['text']})
         coach['recheck'] = {'at': now.isoformat(timespec='seconds'), 'changed': changed}
     elif same and as_dict(prev.get('recheck')):

@@ -31,7 +31,7 @@ class Book:
         self.peak = s.get('peak', start)
         self.paused, self.wait = s.get('paused', False), s.get('wait', 0)
         self.trades, self.last, self.eq, self.held = [], s.get('last'), s.get('eq', start), 0.0
-        self.turn = 0.0
+        self.turn, self.skip = 0.0, 0     # skip = จำนวนครั้งที่ข้ามหุ้นเพราะหนึ่งหุ้นแพงเกินเพดาน (แบบเต็มหุ้น)
 
     def state(self):
         return {'cash': self.cash, 'pos': self.pos, 'etf': self.etf, 'pend': self.pend, 'epend': self.epend, 'peak': self.peak,
@@ -43,7 +43,7 @@ class Book:
             p = box.get(sym)
             if p:
                 p['sh'] /= f
-                for k in ('entry', 'init', 'stop', 'ext', 'last'):
+                for k in ('entry', 'init', 'stop', 'ext', 'last', 'net'):
                     if p.get(k) is not None:
                         p[k] *= f
         for od in self.pend:
@@ -101,24 +101,34 @@ class Book:
             if b is None or not ok(b[1]) or b[1] > od['limit'] or od['sym'] in self.pos:
                 continue
             px = (min(b[0], od['limit']) if ok(b[0]) else od['limit']) * (1 + slip)
-            a = min(od['amt'], self.cash)
-            if a <= 0:
-                continue
-            f = a * fee; a = min(a, self.cash - f)
-            if a < 1:
-                continue
+            if od.get('q'):                                # เต็มหุ้น: q หุ้นที่ราคาจริง (px คูณ k) ลดจำนวนลงเมื่อเงินไม่พอ
+                q = min(od['q'], math.floor(self.cash / (px * od['k'] * (1 + fee)) + 1e-9))
+                if q < 1:
+                    continue
+                a = q * od['k'] * px; f = a * fee
+            else:
+                a = min(od['amt'], self.cash)
+                if a <= 0:
+                    continue
+                f = a * fee; a = min(a, self.cash - f)
+                if a < 1:
+                    continue
             self.cash -= a + f; self.turn += a
             init = px - r['stop_atr'] * od['atr']
             self.pos[od['sym']] = {'sh': a / px, 'entry': px, 'init': init, 'stop': init, 'ext': None, 'last': px, 'date': date, 'sec': od['sec'],
                                    'fee': f, 'new': True, 'eq0': self.eq}
-            if r['exit'] == 'touch' and b[1] <= init:      # กฎเดิม: แตะจุดตัดขาดทุนในวันที่ได้หุ้น
-                closed.append(self._close(od['sym'], init * (1 - slip), date, 'stop'))
+            lv = init if r['exit'] == 'touch' else None
+            if r.get('net'):                               # stop กันเหตุร้ายที่ฝากไว้กับโบรกเกอร์ ตั้งครั้งเดียวตอนซื้อ
+                lv = self.pos[od['sym']]['net'] = init - r['net'] * od['atr']
+            if lv is not None and b[1] <= lv:              # แตะ stop ในวันที่ได้หุ้น
+                closed.append(self._close(od['sym'], lv * (1 - slip), date, 'stop'))
         self.pend = []
         # 5) ตรวจจุดขาย แล้วเลื่อนเชือก
         for s, p in list(self.pos.items()):
             o, lo, c, a = bar(s) or (None, None, None, None)
-            if r['exit'] == 'touch' and not p.get('new') and ok(lo) and lo <= p['stop']:
-                closed.append(self._close(s, (min(o, p['stop']) if ok(o) else p['stop']) * (1 - slip), date, 'stop')); continue
+            lv = p['stop'] if r['exit'] == 'touch' else p.get('net')
+            if lv is not None and not p.get('new') and ok(lo) and lo <= lv:
+                closed.append(self._close(s, (min(o, lv) if ok(o) else lv) * (1 - slip), date, 'stop')); continue
             p.pop('new', None)
             if not ok(c):
                 p['gap'] = p.get('gap', 0) + 1
@@ -168,6 +178,7 @@ class Book:
         for p in self.pos.values():
             sec[p['sec']] = sec.get(p['sec'], 0) + 1
         heat = sum((p['entry'] - p['stop']) * p['sh'] for p in self.pos.values() if p['stop'] < p['entry'])
+        room = base - sum(p['sh'] * p['last'] for p in self.pos.values())     # เงินส่วนหุ้นที่ยังไม่ได้ใช้ (ใช้กับแบบเต็มหุ้น)
         for q in sigs:
             if n >= r['max_pos']:
                 break
@@ -182,5 +193,11 @@ class Book:
                 if heat + amt / lim * sd > r['heat'] * eq:
                     continue
                 heat += amt / lim * sd
-            self.pend.append({'sym': q['sym'], 'sec': q['sec'], 'limit': lim, 'atr': q['atr'], 'amt': amt, 'c': q['c']})
+            od = {'sym': q['sym'], 'sec': q['sec'], 'limit': lim, 'atr': q['atr'], 'amt': amt, 'c': q['c']}
+            if r.get('whole'):                             # k = ราคาที่ซื้อขายกันจริงในวันนั้น หารราคาที่ปรับย้อนหลังแล้ว
+                k = q.get('k', 1.0); m = R.shares(amt, lim * k, r['cap1'] * eq, room)
+                if m < 1:                                  # หนึ่งหุ้นแพงเกินเพดาน หรือเงินไม่พอ ข้ามไปตัวถัดไป
+                    self.skip += lim * k > r['cap1'] * eq; continue
+                od.update(q=m, k=k, amt=m * lim * k); room -= od['amt']
+            self.pend.append(od)
             n += 1; sec[q['sec']] = sec.get(q['sec'], 0) + 1
