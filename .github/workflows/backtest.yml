@@ -34,6 +34,6 @@ jobs:
             echo "no changes"
           else
             git commit -m "data: backtest $(date -u +%Y-%m-%d)"
-            git pull --rebase origin "$GITHUB_REF_NAME"
+            git pull --rebase --autostash origin "$GITHUB_REF_NAME"
             git push origin "HEAD:$GITHUB_REF_NAME"
           fi
