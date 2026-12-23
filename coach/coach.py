@@ -41,8 +41,12 @@ def money(x):
     return ('-' if x < 0 else '') + f'${abs(x):,.2f}'
 
 
+def whole(x):         # ปัดเป็นจำนวนเต็มแบบเดียวกับหน้าแดชบอร์ด (ครึ่งหนึ่งปัดขึ้น)
+    return math.floor(x + .5)
+
+
 def usd(x):
-    return ('-' if x < 0 else '') + f'${abs(round(x)):,}'
+    return ('-' if x < 0 else '') + f'${whole(abs(x)):,}'
 
 
 def as_list(v):      # รายการที่อาจถูกเก็บเป็นข้อความ JSON
@@ -396,8 +400,8 @@ def orders_of(port, evals, tf, total, dd_wait):
             else:
                 amt = min(size, left / (1 + port.fee)); sh = amt / r['limit']
             left -= amt * (1 + port.fee); need += amt * (1 + port.fee); room -= amt; net = r['stop_at_limit'] - R.NET * r['atr']
-            q.update(take=True, cost=round(amt), shares=r2(sh, 4), risk_usd=r2(sh * r['stop_dist'])); n += 1; sec[r['sector']] = sec.get(r['sector'], 0) + 1
-            orders.append({'k': 'buy', 'sym': r['sym'], 'usd': round(amt), 'sh': r2(sh, 4), 'limit': r['limit'], 'stop': r['stop_at_limit'],
+            q.update(take=True, cost=whole(amt), shares=r2(sh, 4), risk_usd=r2(sh * r['stop_dist'])); n += 1; sec[r['sector']] = sec.get(r['sector'], 0) + 1
+            orders.append({'k': 'buy', 'sym': r['sym'], 'usd': whole(amt), 'sh': r2(sh, 4), 'limit': r['limit'], 'stop': r['stop_at_limit'],
                            'text': f"ซื้อ {r['sym']} {sh:,} หุ้น คำสั่งลิมิต {money(r['limit'])} อายุวันเดียว ใช้เงินราว {usd(amt)}" if port.whole else
                                    f"ซื้อ {r['sym']} เป็นเงิน {usd(amt)} (ราว {sh:,.4g} หุ้น) คำสั่งลิมิต {money(r['limit'])} อายุวันเดียว",
                            'why': f"ผ่านครบสามประตู จุดขายแรกราว {money(r['stop_at_limit'])}" + (f' ถ้าจะตั้ง stop กันเหตุร้าย ใช้ {money(net)}' if port.whole else '') + ('' if r['earn_known'] else ' ตรวจวันประกาศงบก่อนส่ง')})
@@ -459,8 +463,8 @@ def run(path, mode):
     market = {'gate': S['gate'], 'gate_from': S['gate_from'], 'next_check': S['next_check'], 'next_session': S['next_session'], 'k': S['k'], 'spy_close': spy['close'], 'spy_sma200': spy['sma200'], 'gap200': spy['gap200'],
               'slope200': spy['slope200'], 'n_g2': S['n_g2'], 'gate_changed': (bool(pm.get('gate_changed')) if same else pm.get('gate') not in (None, S['gate']))}
     day = idx[-1] / idx[-2] - 1 if len(idx) > 1 else 0
-    account = {'total': r2(total), 'cash': r2(port.cash), 'stocks': r2(stk), 'etf': r2(etf_v), 'positions': len(ev), 'max_pos': port.rule['max_pos'], 'size_usd': round(port.rule['size'] * total * port.w['stock']) if port.known else None, 'known': port.known,
-               'whole': port.whole, 'cap_usd': round(port.cap * total) if port.known else None, 'day': r2(day, 4), 'since': nav[0][0], 'ret': r2(idx[-1] / 100 - 1, 4), 'spy_ret': r2(nav[-1][3] / nav[0][3] - 1, 4), 'dd': r2(dd, 4), 'wait': wait, 'plan_on': port.plan_on}
+    account = {'total': r2(total), 'cash': r2(port.cash), 'stocks': r2(stk), 'etf': r2(etf_v), 'positions': len(ev), 'max_pos': port.rule['max_pos'], 'size_usd': whole(port.rule['size'] * total * port.w['stock']) if port.known else None, 'known': port.known,
+               'whole': port.whole, 'cap_usd': whole(port.cap * total) if port.known else None, 'day': r2(day, 4), 'since': nav[0][0], 'ret': r2(idx[-1] / 100 - 1, 4), 'spy_ret': r2(nav[-1][3] / nav[0][3] - 1, 4), 'dd': r2(dd, 4), 'wait': wait, 'plan_on': port.plan_on}
     blocked = [{'sym': r['sym'], 'why': r['block']} for r in tf['stocks'] if r['g2'] and r['brk'] and r['block']]
     stale = R.last_session(now).isoformat() > S['last']
     coach = {'v': 2, 'date': S['last'], 'computed': S['computed'], 'made_at': now.isoformat(timespec='seconds'), 'for': S['next_session'], 'stale': stale, 'market': market, 'account': account, 'orders': orders, 'picks': picks, 'blocked': blocked,
